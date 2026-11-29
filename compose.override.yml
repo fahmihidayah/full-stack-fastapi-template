@@ -36,7 +36,7 @@ services:
       - "8000:8000"
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      dockerfile: apps/backend/Dockerfile
     # command: sleep infinity  # Infinite loop to keep container alive doing nothing
     command:
       - fastapi
@@ -45,23 +45,23 @@ services:
       - "0.0.0.0"
     develop:
       watch:
-        - path: ./backend
+        - path: ./apps/backend
           action: sync
-          target: /app/backend
+          target: /app/apps/backend
           ignore:
             - .venv
-        - path: ./backend/pyproject.toml
+        - path: ./apps/backend/pyproject.toml
           action: rebuild
-        - path: ./frontend
+        - path: ./apps/frontend
           action: rebuild
           ignore:
-            - ./frontend/node_modules
-            - ./frontend/dist
-            - ./frontend/blob-report
-            - ./frontend/test-results
+            - ./apps/frontend/node_modules
+            - ./apps/frontend/dist
+            - ./apps/frontend/blob-report
+            - ./apps/frontend/test-results
     # TODO: remove once coverage is done locally
     volumes:
-      - ./backend/htmlcov:/app/backend/htmlcov
+      - ./apps/backend/htmlcov:/app/apps/backend/htmlcov
     environment:
       FASTAPI_ENV: "development"
       SMTP_HOST: "mailpit"
@@ -77,7 +77,7 @@ services:
   playwright:
     build:
       context: .
-      dockerfile: frontend/Dockerfile.playwright
+      dockerfile: apps/frontend/Dockerfile.playwright
       args:
         - NODE_ENV=production
     ipc: host
@@ -94,7 +94,7 @@ services:
       - PLAYWRIGHT_HTML_HOST=0.0.0.0
       - CI=${CI:-}
     volumes:
-      - ./frontend/blob-report:/app/frontend/blob-report
-      - ./frontend/test-results:/app/frontend/test-results
+      - ./apps/frontend/blob-report:/app/apps/frontend/blob-report
+      - ./apps/frontend/test-results:/app/apps/frontend/test-results
     ports:
       - 9323:9323

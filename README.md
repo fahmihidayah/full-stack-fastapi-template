@@ -55,17 +55,84 @@
 
 ![API docs](img/docs.png)
 
-## How to Use It
+## Directory Structure
 
-Click the **Use this template** button at the top of this page to create a new repository.
+This project is organized as a **Turborepo** monorepo:
+
+```text
+.
+├── apps/
+│   ├── backend/          # FastAPI backend, SQLModel models, Alembic migrations, pytest suite
+│   └── frontend/         # React + TypeScript + Vite frontend, Playwright E2E tests
+├── packages/
+│   └── react-email/      # React Email templates (workspace package: "emails")
+├── scripts/              # Shared helper scripts (OpenAPI client generation, local test runners)
+├── package.json          # Root Bun workspaces & Turborepo scripts
+├── turbo.json            # Turborepo task pipeline configuration
+├── pyproject.toml        # Root uv workspace configuration
+└── compose.yml           # Docker Compose services (PostgreSQL, Mailpit, backend, etc.)
+```
+
+## Requirements & Tool Installation
+
+- [**uv**](https://docs.astral.sh/uv/getting-started/installation/) (Python package & workspace manager; automatically manages Python `>=3.14`):
+  ```bash
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  ```
+- [**Bun**](https://bun.sh/docs/installation) (JavaScript runtime, package manager, and workspace runner; `turbo` is installed as a dev dependency):
+  ```bash
+  curl -fsSL https://bun.sh/install | bash
+  ```
+- [**Docker**](https://docs.docker.com/get-docker/) (for running PostgreSQL and Mailpit locally via Docker Compose, or use a local PostgreSQL instance matching `.env`).
+
+## Getting Started & Running Commands
+
+1. **Install dependencies** (from the repository root):
+   ```bash
+   uv sync
+   bun install
+   ```
+
+2. **Start database & local services** (e.g. PostgreSQL via Docker Compose):
+   ```bash
+   docker compose up -d db mailpit
+   ```
+
+3. **Run database migrations & seed initial data**:
+   ```bash
+   bun run prestart
+   # or directly with uv:
+   uv run bash apps/backend/scripts/prestart.sh
+   ```
+
+4. **Start development servers** (runs both FastAPI on `http://127.0.0.1:8000` and Vite on `http://localhost:5173`):
+   ```bash
+   bun run dev
+   ```
+
+### Common Root Commands
+
+| Command | Description |
+| :--- | :--- |
+| `bun run dev` | Start backend (`:8000`) and frontend (`:5173`) dev servers via Turborepo |
+| `bun run build` | Build frontend, email templates, and compile-check backend |
+| `bun run prestart` | Run Alembic migrations and `app.initial_data` seed script |
+| `bun run lint` | Run `mypy`, `ty`, `ruff` (backend) and `biome` (frontend & emails) |
+| `bun run test` | Run all tests (backend pytest + frontend Playwright E2E) |
+| `bun run test:backend` | Run backend pytest suite with coverage |
+| `bun run test:frontend` | Run frontend Playwright E2E tests |
+| `bun run sync` | Alias for `uv sync` |
+| `bun run email:dev` | Start React Email preview server (`:3333`) |
+| `bun run email:export` | Export React Email templates to `apps/backend/app/email-templates` |
+| `bun run generate-client` | Regenerate the frontend TypeScript API client from OpenAPI |
 
 ## Backend Development
 
-Backend docs: [backend/README.md](./backend/README.md).
+Backend docs: [apps/backend/README.md](./apps/backend/README.md).
 
 ## Frontend Development
 
-Frontend docs: [frontend/README.md](./frontend/README.md).
+Frontend docs: [apps/frontend/README.md](./apps/frontend/README.md).
 
 ## Deployment
 

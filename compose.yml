@@ -72,7 +72,7 @@ services:
 
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      dockerfile: apps/backend/Dockerfile
     labels:
       # Enable Traefik for this service
       - traefik.enable=true

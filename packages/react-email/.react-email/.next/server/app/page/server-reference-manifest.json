@@ -1,0 +1,15 @@
+{
+  "node": {
+    "008ddc7a569e4d4d5adc646e672beea03c6e62f456": {
+      "workers": {
+        "app/page": {
+          "moduleId": 95298,
+          "async": false
+        }
+      },
+      "exportedName": "getEmailsDirectoryMetadataAction",
+      "filename": "packages/react-email/.react-email/src/actions/get-emails-directory-metadata-action.ts"
+    }
+  },
+  "edge": {}
+}

@@ -1,0 +1,13 @@
+{
+  "name": "backend",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "uv run fastapi dev app/main.py",
+    "build": "uv run python -m compileall -q app",
+    "prestart": "uv run bash scripts/prestart.sh",
+    "test": "uv run bash scripts/test.sh",
+    "lint": "uv run bash scripts/lint.sh",
+    "format": "uv run bash scripts/format.sh"
+  }
+}

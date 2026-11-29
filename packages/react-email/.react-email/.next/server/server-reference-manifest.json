@@ -1,0 +1,94 @@
+{
+  "node": {
+    "008ddc7a569e4d4d5adc646e672beea03c6e62f456": {
+      "workers": {
+        "app/_not-found/page": {
+          "moduleId": 88427,
+          "async": false
+        },
+        "app/page": {
+          "moduleId": 95298,
+          "async": false
+        },
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/get-emails-directory-metadata-action.ts",
+      "exportedName": "getEmailsDirectoryMetadataAction"
+    },
+    "60aa04de54237eb00760c3e4e62d6ab90e93c54e97": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/email-validation/check-compatibility.ts",
+      "exportedName": "checkCompatibility"
+    },
+    "7fe671a2c8fc6aa38272be670a52604760c2860f10": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/get-email-path-from-slug.ts",
+      "exportedName": "getEmailPathFromSlug"
+    },
+    "40f88a76d5a7cca93a726f44bf0b21e9bc222d53ef": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/render-email-by-path.tsx",
+      "exportedName": "invalidateEmailRenderingCache"
+    },
+    "70fb520b0f614131af9781298504abb963d9ea1996": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/render-email-by-path.tsx",
+      "exportedName": "renderEmailByPath"
+    },
+    "605c5cb86cffbfd6d7881c6de909ce7c6bdb48d862": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/email-validation/check-images.ts",
+      "exportedName": "checkImages"
+    },
+    "4035eeab67b3fd862563fdaa4b283e87aaf74724f4": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/email-validation/check-links.ts",
+      "exportedName": "checkLinks"
+    },
+    "7fbb11a800202a0242abe7ed81ac5e71095915d48c": {
+      "workers": {
+        "app/preview/[...slug]/page": {
+          "moduleId": 92228,
+          "async": true
+        }
+      },
+      "filename": "packages/react-email/.react-email/src/actions/export-single-template.ts",
+      "exportedName": "exportSingleTemplate"
+    }
+  },
+  "edge": {},
+  "encryptionKey": "+F638p5Z8xivSH9r+WVgzNhlRTQTImIV7PZr8OVSvlk="
+}

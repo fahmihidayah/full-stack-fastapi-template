@@ -1,3 +1,6 @@
 {
-  "extends": ["../../frontend/biome.json"]
+  "extends": ["../../apps/frontend/biome.json"],
+  "files": {
+    "includes": ["!**/.react-email/**/*", "!**/node_modules/**/*"]
+  }
 }
