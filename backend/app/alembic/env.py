@@ -19,8 +19,11 @@ fileConfig(config.config_file_name)
 # target_metadata = mymodel.Base.metadata
 # target_metadata = None
 
-from app.models import SQLModel  # noqa
-from app.core.config import settings # noqa
+from sqlmodel import SQLModel  # noqa
+
+from app.core.config import settings  # noqa
+from app.item.model import Item  # noqa
+from app.user.model import User  # noqa
 
 target_metadata = SQLModel.metadata
 
