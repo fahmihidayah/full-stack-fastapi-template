@@ -17,6 +17,7 @@ import {
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
+import { m } from "@/paraglide/messages"
 import { handleError } from "@/utils"
 
 interface DeleteUserProps {
@@ -37,7 +38,7 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
   const mutation = useMutation({
     mutationFn: deleteUser,
     onSuccess: () => {
-      showSuccessToast("The user was deleted successfully")
+      showSuccessToast(m.admin_user_deleted_success())
       setIsOpen(false)
       onSuccess()
     },
@@ -59,23 +60,23 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
         onClick={() => setIsOpen(true)}
       >
         <Trash2 />
-        Delete User
+        {m.admin_delete_user()}
       </DropdownMenuItem>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
+            <DialogTitle>{m.admin_delete_user()}</DialogTitle>
             <DialogDescription>
-              All items associated with this user will also be{" "}
-              <strong>permanently deleted.</strong> Are you sure? You will not
-              be able to undo this action.
+              {m.admin_delete_user_description_prefix()}{" "}
+              <strong>{m.admin_delete_user_description_strong()}</strong>{" "}
+              {m.admin_delete_user_description_suffix()}
             </DialogDescription>
           </DialogHeader>
 
           <DialogFooter className="mt-4">
             <DialogClose asChild>
               <Button variant="outline" disabled={mutation.isPending}>
-                Cancel
+                {m.common_cancel()}
               </Button>
             </DialogClose>
             <LoadingButton
@@ -83,7 +84,7 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
               type="submit"
               loading={mutation.isPending}
             >
-              Delete
+              {m.common_delete()}
             </LoadingButton>
           </DialogFooter>
         </form>

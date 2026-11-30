@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { Button } from "@/components/ui/button"
+import { m } from "@/paraglide/messages"
 
 const ErrorComponent = () => {
   return (
@@ -10,17 +11,17 @@ const ErrorComponent = () => {
       <div className="flex items-center z-10">
         <div className="flex flex-col ml-4 items-center justify-center p-4">
           <span className="text-6xl md:text-8xl font-bold leading-none mb-4">
-            Error
+            {m.error_title()}
           </span>
-          <span className="text-2xl font-bold mb-2">Oops!</span>
+          <span className="text-2xl font-bold mb-2">{m.error_oops()}</span>
         </div>
       </div>
 
       <p className="text-lg text-muted-foreground mb-4 text-center z-10">
-        Something went wrong. Please try again.
+        {m.error_description()}
       </p>
       <Link to="/">
-        <Button>Go Home</Button>
+        <Button>{m.error_go_home()}</Button>
       </Link>
     </div>
   )

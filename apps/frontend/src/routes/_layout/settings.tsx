@@ -5,19 +5,14 @@ import DeleteAccount from "@/components/UserSettings/DeleteAccount"
 import UserInformation from "@/components/UserSettings/UserInformation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth from "@/hooks/useAuth"
-
-const tabsConfig = [
-  { value: "my-profile", title: "My profile", component: UserInformation },
-  { value: "password", title: "Password", component: ChangePassword },
-  { value: "danger-zone", title: "Danger zone", component: DeleteAccount },
-]
+import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/_layout/settings")({
   component: UserSettings,
   head: () => ({
     meta: [
       {
-        title: "Settings - FastAPI Template",
+        title: m.settings_page_title(),
       },
     ],
   }),
@@ -25,6 +20,23 @@ export const Route = createFileRoute("/_layout/settings")({
 
 function UserSettings() {
   const { user: currentUser } = useAuth()
+  const tabsConfig = [
+    {
+      value: "my-profile",
+      title: m.settings_tab_profile(),
+      component: UserInformation,
+    },
+    {
+      value: "password",
+      title: m.settings_tab_password(),
+      component: ChangePassword,
+    },
+    {
+      value: "danger-zone",
+      title: m.settings_tab_danger_zone(),
+      component: DeleteAccount,
+    },
+  ]
   const finalTabs = currentUser?.is_superuser
     ? tabsConfig.slice(0, 3)
     : tabsConfig
@@ -36,10 +48,10 @@ function UserSettings() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">User Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account settings and preferences
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {m.settings_heading()}
+        </h1>
+        <p className="text-muted-foreground">{m.settings_subheading()}</p>
       </div>
 
       <Tabs defaultValue="my-profile">

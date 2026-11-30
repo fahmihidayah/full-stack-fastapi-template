@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import useAuth from "@/hooks/useAuth"
+import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/_layout/")({
   component: Dashboard,
   head: () => ({
     meta: [
       {
-        title: "Dashboard - FastAPI Template",
+        title: m.dashboard_page_title(),
       },
     ],
   }),
@@ -20,11 +21,11 @@ function Dashboard() {
     <div>
       <div>
         <h1 className="text-2xl truncate max-w-sm">
-          Hi, {currentUser?.full_name || currentUser?.email} 👋
+          {m.dashboard_greeting({
+            name: currentUser?.full_name || currentUser?.email || "",
+          })}
         </h1>
-        <p className="text-muted-foreground">
-          Welcome back, nice to see you again!!!
-        </p>
+        <p className="text-muted-foreground">{m.dashboard_welcome()}</p>
       </div>
     </div>
   )

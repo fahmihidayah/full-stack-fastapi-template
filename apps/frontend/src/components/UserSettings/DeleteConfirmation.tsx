@@ -16,6 +16,7 @@ import {
 import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
+import { m } from "@/paraglide/messages"
 import { handleError } from "@/utils"
 
 const DeleteConfirmation = () => {
@@ -27,7 +28,7 @@ const DeleteConfirmation = () => {
   const mutation = useMutation({
     mutationFn: () => UsersService.deleteUserMe(),
     onSuccess: () => {
-      showSuccessToast("Your account has been successfully deleted")
+      showSuccessToast(m.settings_account_deleted_success())
       logout()
     },
     onError: handleError.bind(showErrorToast),
@@ -44,25 +45,26 @@ const DeleteConfirmation = () => {
     <Dialog>
       <DialogTrigger asChild>
         <Button variant="destructive" className="mt-3">
-          Delete Account
+          {m.settings_delete_account_heading()}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogHeader>
-            <DialogTitle>Confirmation Required</DialogTitle>
+            <DialogTitle>{m.settings_delete_confirm_title()}</DialogTitle>
             <DialogDescription>
-              All your account data will be{" "}
-              <strong>permanently deleted.</strong> If you are sure, please
-              click <strong>"Confirm"</strong> to proceed. This action cannot be
-              undone.
+              {m.settings_delete_confirm_prefix()}{" "}
+              <strong>{m.settings_delete_confirm_strong_deleted()}</strong>{" "}
+              {m.settings_delete_confirm_middle()}{" "}
+              <strong>{m.settings_delete_confirm_strong_action()}</strong>{" "}
+              {m.settings_delete_confirm_suffix()}
             </DialogDescription>
           </DialogHeader>
 
           <DialogFooter className="mt-4">
             <DialogClose asChild>
               <Button variant="outline" disabled={mutation.isPending}>
-                Cancel
+                {m.common_cancel()}
               </Button>
             </DialogClose>
             <LoadingButton
@@ -70,7 +72,7 @@ const DeleteConfirmation = () => {
               type="submit"
               loading={mutation.isPending}
             >
-              Delete
+              {m.common_delete()}
             </LoadingButton>
           </DialogFooter>
         </form>

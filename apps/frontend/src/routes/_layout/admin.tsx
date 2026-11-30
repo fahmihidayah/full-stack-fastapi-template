@@ -8,6 +8,7 @@ import { columns, type UserTableData } from "@/components/Admin/columns"
 import { DataTable } from "@/components/Common/DataTable"
 import PendingUsers from "@/components/Pending/PendingUsers"
 import useAuth from "@/hooks/useAuth"
+import { m } from "@/paraglide/messages"
 
 function getUsersQueryOptions() {
   return {
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_layout/admin")({
   head: () => ({
     meta: [
       {
-        title: "Admin - FastAPI Template",
+        title: m.admin_page_title(),
       },
     ],
   }),
@@ -61,10 +62,10 @@ function Admin() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Users</h1>
-          <p className="text-muted-foreground">
-            Manage user accounts and permissions
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {m.admin_heading()}
+          </h1>
+          <p className="text-muted-foreground">{m.admin_subheading()}</p>
         </div>
         <AddUser />
       </div>

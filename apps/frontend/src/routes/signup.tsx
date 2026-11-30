@@ -19,25 +19,29 @@ import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
 import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import { m } from "@/paraglide/messages"
 
-const formSchema = z
-  .object({
-    email: z.email({ message: "Invalid email address" }),
-    full_name: z.string().min(1, { message: "Full Name is required" }),
-    password: z
-      .string()
-      .min(1, { message: "Password is required" })
-      .min(8, { message: "Password must be at least 8 characters" }),
-    confirm_password: z
-      .string()
-      .min(1, { message: "Password confirmation is required" }),
-  })
-  .refine((data) => data.password === data.confirm_password, {
-    message: "The passwords don't match",
-    path: ["confirm_password"],
-  })
+const getFormSchema = () =>
+  z
+    .object({
+      email: z.email({ message: m.validation_invalid_email() }),
+      full_name: z
+        .string()
+        .min(1, { message: m.validation_full_name_required() }),
+      password: z
+        .string()
+        .min(1, { message: m.validation_password_required() })
+        .min(8, { message: m.validation_password_min() }),
+      confirm_password: z
+        .string()
+        .min(1, { message: m.validation_password_confirm_required() }),
+    })
+    .refine((data) => data.password === data.confirm_password, {
+      message: m.validation_passwords_mismatch(),
+      path: ["confirm_password"],
+    })
 
-type FormData = z.infer<typeof formSchema>
+type FormData = z.infer<ReturnType<typeof getFormSchema>>
 
 export const Route = createFileRoute("/signup")({
   component: SignUp,
@@ -51,7 +55,7 @@ export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
       {
-        title: "Sign Up - FastAPI Template",
+        title: m.signup_page_title(),
       },
     ],
   }),
@@ -59,6 +63,7 @@ export const Route = createFileRoute("/signup")({
 
 function SignUp() {
   const { signUpMutation } = useAuth()
+  const formSchema = getFormSchema()
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     mode: "onBlur",
@@ -87,7 +92,7 @@ function SignUp() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Create an account</h1>
+            <h1 className="text-2xl font-bold">{m.signup_heading()}</h1>
           </div>
 
           <div className="grid gap-4">
@@ -96,11 +101,11 @@ function SignUp() {
               name="full_name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Full Name</FormLabel>
+                  <FormLabel>{m.common_full_name()}</FormLabel>
                   <FormControl>
                     <Input
                       data-testid="full-name-input"
-                      placeholder="User"
+                      placeholder={m.signup_full_name_placeholder()}
                       type="text"
                       {...field}
                     />
@@ -115,7 +120,7 @@ function SignUp() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>{m.common_email()}</FormLabel>
                   <FormControl>
                     <Input
                       data-testid="email-input"
@@ -134,11 +139,11 @@ function SignUp() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>{m.common_password()}</FormLabel>
                   <FormControl>
                     <PasswordInput
                       data-testid="password-input"
-                      placeholder="Password"
+                      placeholder={m.common_password()}
                       {...field}
                     />
                   </FormControl>
@@ -152,11 +157,11 @@ function SignUp() {
               name="confirm_password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm Password</FormLabel>
+                  <FormLabel>{m.common_confirm_password()}</FormLabel>
                   <FormControl>
                     <PasswordInput
                       data-testid="confirm-password-input"
-                      placeholder="Confirm Password"
+                      placeholder={m.common_confirm_password()}
                       {...field}
                     />
                   </FormControl>
@@ -170,14 +175,14 @@ function SignUp() {
               className="w-full"
               loading={signUpMutation.isPending}
             >
-              Sign Up
+              {m.signup_submit()}
             </LoadingButton>
           </div>
 
           <div className="text-center text-sm">
-            Already have an account?{" "}
+            {m.signup_already_have_account()}{" "}
             <RouterLink to="/login" className="underline underline-offset-4">
-              Log in
+              {m.signup_log_in_link()}
             </RouterLink>
           </div>
         </form>

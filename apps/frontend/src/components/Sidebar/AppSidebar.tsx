@@ -1,6 +1,7 @@
 import { Briefcase, Home, Users } from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
+import { SidebarLanguageSwitcher } from "@/components/Common/LanguageSwitcher"
 import { Logo } from "@/components/Common/Logo"
 import {
   Sidebar,
@@ -9,19 +10,20 @@ import {
   SidebarHeader,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { m } from "@/paraglide/messages"
 import { type Item, Main } from "./Main"
 import { User } from "./User"
-
-const baseItems: Item[] = [
-  { icon: Home, title: "Dashboard", path: "/" },
-  { icon: Briefcase, title: "Items", path: "/items" },
-]
 
 export function AppSidebar() {
   const { user: currentUser } = useAuth()
 
+  const baseItems: Item[] = [
+    { icon: Home, title: m.nav_dashboard(), path: "/" },
+    { icon: Briefcase, title: m.nav_items(), path: "/items" },
+  ]
+
   const items = currentUser?.is_superuser
-    ? [...baseItems, { icon: Users, title: "Admin", path: "/admin" }]
+    ? [...baseItems, { icon: Users, title: m.nav_admin(), path: "/admin" }]
     : baseItems
 
   return (
@@ -33,6 +35,7 @@ export function AppSidebar() {
         <Main items={items} />
       </SidebarContent>
       <SidebarFooter>
+        <SidebarLanguageSwitcher />
         <SidebarAppearance />
         <User user={currentUser} />
       </SidebarFooter>

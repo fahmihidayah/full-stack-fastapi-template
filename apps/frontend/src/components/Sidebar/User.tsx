@@ -17,6 +17,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import useAuth from "@/hooks/useAuth"
+import { m } from "@/paraglide/messages"
 import { getInitials } from "@/utils"
 
 interface UserInfoProps {
@@ -82,12 +83,12 @@ export function User({ user }: { user: any }) {
             <RouterLink to="/settings" onClick={handleMenuClick}>
               <DropdownMenuItem>
                 <Settings />
-                User Settings
+                {m.nav_user_settings()}
               </DropdownMenuItem>
             </RouterLink>
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut />
-              Log Out
+              {m.nav_log_out()}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
