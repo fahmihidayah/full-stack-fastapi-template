@@ -7,3 +7,4 @@ apps/backend/app/frontend/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+packages/react-email/.react-email
