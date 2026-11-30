@@ -22,6 +22,7 @@ class EmailData:
 
 def render_email_template(*, template_name: str, context: dict[str, Any]) -> str:
     """Render an HTML email template."""
+
     template_str = (EMAIL_TEMPLATES_DIR / template_name).read_text()
     template: Template = Template(template_str)
     return template.render(context)
