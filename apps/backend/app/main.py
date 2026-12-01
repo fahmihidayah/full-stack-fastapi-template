@@ -8,6 +8,7 @@ from starlette.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.email.controller import router as email_router
 from app.item.controller import router as items_router
+from app.media.controller import router as media_router
 from app.user.controller import auth_router, private_router, users_router
 
 FRONTEND_DIR = Path(__file__).parent / "frontend"
@@ -40,6 +41,7 @@ api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(email_router)
 api_router.include_router(items_router)
+api_router.include_router(media_router)
 
 if settings.FASTAPI_ENV == "development":
     api_router.include_router(private_router)

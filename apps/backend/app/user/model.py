@@ -9,6 +9,7 @@ from app.core.schemas import get_datetime_utc
 
 if TYPE_CHECKING:
     from app.item.model import Item
+    from app.media.model import Media
 
 
 class UserBase(SQLModel):
@@ -65,6 +66,7 @@ class User(UserBase, table=True):
     hashed_password: str
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
     items: list["Item"] = Relationship(back_populates="owner", cascade_delete=True)  # noqa: UP037
+    media: list["Media"] = Relationship(back_populates="owner", cascade_delete=True)  # noqa: UP037
 
 
 class UserPublic(UserBase):

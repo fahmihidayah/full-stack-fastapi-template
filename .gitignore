@@ -8,3 +8,4 @@ apps/backend/app/frontend/
 /blob-report/
 /playwright/.cache/
 packages/react-email/.react-email
+apps/backend/uploads/

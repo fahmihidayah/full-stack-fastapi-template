@@ -23,6 +23,7 @@ from sqlmodel import SQLModel  # noqa
 
 from app.core.config import settings  # noqa
 from app.item.model import Item  # noqa
+from app.media.model import Media  # noqa
 from app.user.model import User  # noqa
 
 target_metadata = SQLModel.metadata

@@ -5,6 +5,7 @@ from sqlmodel import Session, create_engine
 from app.core.config import settings
 from app.core.security import get_password_hash
 from app.item.model import Item  # noqa: F401
+from app.media.model import Media  # noqa: F401
 from app.user.model import UserCreate
 from app.user.repository import UserRepository
 

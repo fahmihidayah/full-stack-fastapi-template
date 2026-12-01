@@ -65,6 +65,33 @@ class Settings(BaseSettings):
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str
 
+    # Media storage
+    MEDIA_STORAGE_BACKEND: Literal["local", "s3"] = "local"
+    MEDIA_LOCAL_DIR: str = "uploads"
+    MEDIA_LOCAL_BASE_URL: str | None = None
+    MEDIA_S3_BUCKET: str | None = None
+    MEDIA_S3_REGION: str = "us-east-1"
+    MEDIA_S3_ENDPOINT_URL: str | None = None
+    MEDIA_S3_ACCESS_KEY_ID: str | None = None
+    MEDIA_S3_SECRET_ACCESS_KEY: str | None = None
+    MEDIA_S3_PUBLIC_URL: str | None = None
+    MEDIA_S3_PRESIGNED_URL_EXPIRE_SECONDS: int = 3600
+    MEDIA_MAX_FILE_SIZE_MB: int = 20
+    MEDIA_WEBP_QUALITY: int = 80
+    MEDIA_AUTO_CONVERT_IMAGES_TO_WEBP: bool = False
+
+    @model_validator(mode="after")
+    def _validate_media_storage(self) -> Self:
+        if self.MEDIA_STORAGE_BACKEND == "s3" and not self.MEDIA_S3_BUCKET:
+            raise ValueError(
+                'MEDIA_S3_BUCKET must be set when MEDIA_STORAGE_BACKEND is "s3".'
+            )
+        if not 1 <= self.MEDIA_WEBP_QUALITY <= 100:
+            raise ValueError("MEDIA_WEBP_QUALITY must be between 1 and 100.")
+        if self.MEDIA_MAX_FILE_SIZE_MB <= 0:
+            raise ValueError("MEDIA_MAX_FILE_SIZE_MB must be greater than 0.")
+        return self
+
     def _check_default_secret(self, var_name: str, value: str | None) -> None:
         if value == "changethis":
             message = (
