@@ -17,6 +17,7 @@ from app.media.image import (
 from app.media.storage import (
     LocalStorageBackend,
     MediaFileNotFoundError,
+    MediaStorageError,
     S3StorageBackend,
     get_storage_backend,
 )
@@ -107,6 +108,24 @@ def test_convert_rgba_png_preserves_alpha() -> None:
     )
     converted = convert_image_to_webp(rgba_bytes, quality=90)
     with Image.open(BytesIO(converted.data)) as img:
+        assert img.format == "WEBP"
+        assert img.mode == "RGBA"
+
+
+def test_convert_grayscale_and_palette_images() -> None:
+    buf_l = BytesIO()
+    Image.new("L", (16, 12), 128).save(buf_l, format="PNG")
+    converted_l = convert_image_to_webp(buf_l.getvalue(), quality=85)
+    with Image.open(BytesIO(converted_l.data)) as img:
+        assert img.format == "WEBP"
+        assert img.mode == "RGB"
+        assert img.size == (16, 12)
+
+    buf_p = BytesIO()
+    palette_img = Image.new("P", (12, 12), 0)
+    palette_img.save(buf_p, format="PNG", transparency=0)
+    converted_p = convert_image_to_webp(buf_p.getvalue(), quality=85)
+    with Image.open(BytesIO(converted_p.data)) as img:
         assert img.format == "WEBP"
         assert img.mode == "RGBA"
 
@@ -212,3 +231,34 @@ def test_storage_backend_selection_and_s3_validation(
             MEDIA_STORAGE_BACKEND="s3",
             MEDIA_S3_BUCKET=None,
         )
+
+    monkeypatch.setattr(settings, "MEDIA_STORAGE_BACKEND", "s3")
+    monkeypatch.setattr(settings, "MEDIA_S3_BUCKET", None)
+    with pytest.raises(MediaStorageError, match="MEDIA_S3_BUCKET"):
+        get_storage_backend()
+
+
+def test_s3_storage_backend_non_404_errors() -> None:
+    class _FailingS3Client(_FakeS3Client):
+        def get_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+            _ = (Bucket, Key)
+            raise ClientError(
+                {"Error": {"Code": "AccessDenied", "Message": "Forbidden"}},
+                "GetObject",
+            )
+
+        def head_object(self, *, Bucket: str, Key: str) -> dict[str, Any]:
+            _ = (Bucket, Key)
+            raise ClientError(
+                {"Error": {"Code": "AccessDenied", "Message": "Forbidden"}},
+                "HeadObject",
+            )
+
+    storage = S3StorageBackend(
+        bucket="daycare-media",
+        client=_FailingS3Client(),  # type: ignore[arg-type]
+    )
+    with pytest.raises(MediaStorageError, match="Failed to read media file"):
+        storage.read(key="any.txt")
+    with pytest.raises(MediaStorageError, match="Failed to check media file"):
+        storage.exists(key="any.txt")

@@ -9,7 +9,7 @@ from app.core.security import verify_password
 from app.user.model import User, UserCreate
 from app.user.repository import UserRepository
 from app.user.service import UserService
-from tests.utils.user import create_random_user
+from tests.utils.user import create_random_user, user_authentication_headers
 from tests.utils.utils import random_email, random_lower_string
 
 
@@ -199,15 +199,22 @@ def test_retrieve_users(
         assert "email" in item
 
 
-def test_update_user_me(
-    client: TestClient, normal_user_token_headers: dict[str, str], db: Session
-) -> None:
+def test_update_user_me(client: TestClient, db: Session) -> None:
+    original_email = random_email()
+    password = random_lower_string()
+    UserService(UserRepository(db)).create_user(
+        user_in=UserCreate(email=original_email, password=password)
+    )
+    headers = user_authentication_headers(
+        client=client, email=original_email, password=password
+    )
+
     full_name = "Updated Name"
     email = random_email()
     data = {"full_name": full_name, "email": email}
     r = client.patch(
         f"{settings.API_V1_STR}/users/me",
-        headers=normal_user_token_headers,
+        headers=headers,
         json=data,
     )
     assert r.status_code == 200
@@ -520,3 +527,45 @@ def test_delete_user_without_privileges(
     )
     assert r.status_code == 403
     assert r.json()["detail"] == "The user doesn't have enough privileges"
+
+
+def test_retrieve_users_normal_user_forbidden(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    r = client.get(f"{settings.API_V1_STR}/users/", headers=normal_user_token_headers)
+    assert r.status_code == 403
+    assert r.json()["detail"] == "The user doesn't have enough privileges"
+
+
+def test_retrieve_users_pagination(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    create_random_user(db)
+    create_random_user(db)
+
+    r = client.get(
+        f"{settings.API_V1_STR}/users/?skip=0&limit=1",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["data"]) == 1
+    assert body["count"] >= 2
+
+
+def test_update_user_by_normal_user_forbidden(
+    client: TestClient, normal_user_token_headers: dict[str, str], db: Session
+) -> None:
+    user = create_random_user(db)
+    r = client.patch(
+        f"{settings.API_V1_STR}/users/{user.id}",
+        headers=normal_user_token_headers,
+        json={"full_name": "Unauthorized"},
+    )
+    assert r.status_code == 403
+    assert r.json()["detail"] == "The user doesn't have enough privileges"
+
+
+def test_users_me_unauthenticated(client: TestClient) -> None:
+    r = client.get(f"{settings.API_V1_STR}/users/me")
+    assert r.status_code == 401

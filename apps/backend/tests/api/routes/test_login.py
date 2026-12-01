@@ -51,13 +51,18 @@ def test_use_access_token(
 
 
 def test_recovery_password(
-    client: TestClient, normal_user_token_headers: dict[str, str]
+    client: TestClient, normal_user_token_headers: dict[str, str], db: Session
 ) -> None:
+    email = random_email()
+    password = random_lower_string()
+    UserService(UserRepository(db)).create_user(
+        user_in=UserCreate(email=email, password=password)
+    )
     with (
+        patch("app.user.service.send_email", return_value=None) as mock_send_email,
         patch("app.core.config.settings.SMTP_HOST", "smtp.example.com"),
         patch("app.core.config.settings.SMTP_USER", "admin@example.com"),
     ):
-        email = "test@example.com"
         r = client.post(
             f"{settings.API_V1_STR}/password-recovery/{email}",
             headers=normal_user_token_headers,
@@ -66,21 +71,24 @@ def test_recovery_password(
         assert r.json() == {
             "message": "If that email is registered, we sent a password recovery link"
         }
+        mock_send_email.assert_called_once()
 
 
 def test_recovery_password_user_not_exits(
     client: TestClient, normal_user_token_headers: dict[str, str]
 ) -> None:
     email = "jVgQr@example.com"
-    r = client.post(
-        f"{settings.API_V1_STR}/password-recovery/{email}",
-        headers=normal_user_token_headers,
-    )
+    with patch("app.user.service.send_email", return_value=None) as mock_send_email:
+        r = client.post(
+            f"{settings.API_V1_STR}/password-recovery/{email}",
+            headers=normal_user_token_headers,
+        )
     # Should return 200 with generic message to prevent email enumeration attacks
     assert r.status_code == 200
     assert r.json() == {
         "message": "If that email is registered, we sent a password recovery link"
     }
+    mock_send_email.assert_not_called()
 
 
 def test_reset_password(client: TestClient, db: Session) -> None:
@@ -193,3 +201,84 @@ def test_login_with_argon2_password_keeps_hash(client: TestClient, db: Session) 
 
     assert user.hashed_password == original_hash
     assert user.hashed_password.startswith("$argon2")
+
+
+def test_get_access_token_inactive_user(client: TestClient, db: Session) -> None:
+    email = random_email()
+    password = random_lower_string()
+    UserService(UserRepository(db)).create_user(
+        user_in=UserCreate(email=email, password=password, is_active=False)
+    )
+    r = client.post(
+        f"{settings.API_V1_STR}/login/access-token",
+        data={"username": email, "password": password},
+    )
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Inactive user"
+
+
+def test_reset_password_user_not_found(client: TestClient) -> None:
+    token = create_password_reset_token(email=random_email())
+    r = client.post(
+        f"{settings.API_V1_STR}/reset-password/",
+        json={"new_password": random_lower_string(), "token": token},
+    )
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Invalid token"
+
+
+def test_reset_password_inactive_user(client: TestClient, db: Session) -> None:
+    email = random_email()
+    password = random_lower_string()
+    UserService(UserRepository(db)).create_user(
+        user_in=UserCreate(email=email, password=password, is_active=False)
+    )
+    token = create_password_reset_token(email=email)
+    r = client.post(
+        f"{settings.API_V1_STR}/reset-password/",
+        json={"new_password": random_lower_string(), "token": token},
+    )
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Inactive user"
+
+
+def test_recovery_password_html_content(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    email = random_email()
+    password = random_lower_string()
+    UserService(UserRepository(db)).create_user(
+        user_in=UserCreate(email=email, password=password)
+    )
+    r = client.post(
+        f"{settings.API_V1_STR}/password-recovery-html-content/{email}",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert "subject" in r.headers
+    assert email in r.text
+
+
+def test_recovery_password_html_content_not_found(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r = client.post(
+        f"{settings.API_V1_STR}/password-recovery-html-content/{random_email()}",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 404
+    assert (
+        r.json()["detail"]
+        == "The user with this username does not exist in the system."
+    )
+
+
+def test_recovery_password_html_content_forbidden(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    r = client.post(
+        f"{settings.API_V1_STR}/password-recovery-html-content/{settings.FIRST_SUPERUSER}",
+        headers=normal_user_token_headers,
+    )
+    assert r.status_code == 403

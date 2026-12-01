@@ -1,15 +1,22 @@
 import uuid
+from collections.abc import Generator
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlmodel import Session
 
 from app.core.config import settings
 from app.main import app
-from app.media.controller import get_storage_backend
-from app.media.storage import LocalStorageBackend
+from app.media.image import ImageConversionError
+from app.media.repository import MediaRepository
+from app.media.service import MediaService
+from app.media.storage import LocalStorageBackend, get_storage_backend
+from app.user.repository import UserRepository
 
 
 def _make_png_bytes(size: tuple[int, int] = (24, 16)) -> bytes:
@@ -19,7 +26,7 @@ def _make_png_bytes(size: tuple[int, int] = (24, 16)) -> bytes:
 
 
 @pytest.fixture
-def local_media_storage(tmp_path: Path) -> LocalStorageBackend:
+def local_media_storage(tmp_path: Path) -> Generator[LocalStorageBackend]:
     backend = LocalStorageBackend(base_dir=tmp_path, api_v1_str=settings.API_V1_STR)
     app.dependency_overrides[get_storage_backend] = lambda: backend
     try:
@@ -191,3 +198,293 @@ def test_upload_validation_errors(
         data={"convert_to_webp": "true"},
     )
     assert non_image_webp_resp.status_code == 400
+
+
+def test_upload_file_exceeds_max_size(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = local_media_storage
+    monkeypatch.setattr(settings, "MEDIA_MAX_FILE_SIZE_MB", 1)
+    oversized = b"x" * (1024 * 1024 + 1)
+    resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("large.bin", oversized, "application/octet-stream")},
+    )
+    assert resp.status_code == 413
+
+
+def test_upload_auto_convert_to_webp_and_opt_out(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _ = local_media_storage
+    monkeypatch.setattr(settings, "MEDIA_AUTO_CONVERT_IMAGES_TO_WEBP", True)
+    png_bytes = _make_png_bytes((16, 16))
+
+    auto_resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("auto.png", png_bytes, "image/png")},
+    )
+    assert auto_resp.status_code == 200
+    assert auto_resp.json()["content_type"] == "image/webp"
+    assert auto_resp.json()["filename"] == "auto.webp"
+
+    opt_out_resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("keep.png", png_bytes, "image/png")},
+        data={"convert_to_webp": "false"},
+    )
+    assert opt_out_resp.status_code == 200
+    assert opt_out_resp.json()["content_type"] == "image/png"
+    assert opt_out_resp.json()["filename"] == "keep.png"
+
+
+def test_convert_non_image_media_to_webp_fails(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+) -> None:
+    _ = local_media_storage
+    upload_resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("readme.txt", b"just text", "text/plain")},
+    )
+    assert upload_resp.status_code == 200
+    media_id = upload_resp.json()["id"]
+
+    convert_resp = client.post(
+        f"{settings.API_V1_STR}/media/{media_id}/convert-webp",
+        headers=superuser_token_headers,
+    )
+    assert convert_resp.status_code == 400
+
+
+def test_missing_stored_file_returns_404(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+) -> None:
+    upload_resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("vanish.png", _make_png_bytes(), "image/png")},
+    )
+    assert upload_resp.status_code == 200
+    media = upload_resp.json()
+    local_media_storage.delete(key=media["storage_key"])
+
+    download_resp = client.get(f"{settings.API_V1_STR}/media/{media['id']}/file")
+    assert download_resp.status_code == 404
+    assert download_resp.json()["detail"] == "Stored media file not found"
+
+    convert_resp = client.post(
+        f"{settings.API_V1_STR}/media/{media['id']}/convert-webp",
+        headers=superuser_token_headers,
+    )
+    assert convert_resp.status_code == 404
+    assert convert_resp.json()["detail"] == "Stored media file not found"
+
+
+def test_media_permissions_owner_and_unauthenticated(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    normal_user_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+) -> None:
+    # Unauthenticated write requests are rejected
+    unauth_upload = client.post(
+        f"{settings.API_V1_STR}/media/",
+        files={"file": ("unauth.txt", b"nope", "text/plain")},
+    )
+    assert unauth_upload.status_code == 401
+
+    random_id = uuid.uuid4()
+    assert (
+        client.patch(
+            f"{settings.API_V1_STR}/media/{random_id}", json={"alt_text": "x"}
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(f"{settings.API_V1_STR}/media/{random_id}/convert-webp").status_code
+        == 401
+    )
+    assert client.delete(f"{settings.API_V1_STR}/media/{random_id}").status_code == 401
+
+    # Superuser uploads media; normal user cannot convert or delete it
+    su_upload = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("admin.png", _make_png_bytes(), "image/png")},
+    )
+    assert su_upload.status_code == 200
+    su_media_id = su_upload.json()["id"]
+
+    assert (
+        client.post(
+            f"{settings.API_V1_STR}/media/{su_media_id}/convert-webp",
+            headers=normal_user_token_headers,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.delete(
+            f"{settings.API_V1_STR}/media/{su_media_id}",
+            headers=normal_user_token_headers,
+        ).status_code
+        == 403
+    )
+
+    # Normal user can upload, update, convert (default body), and delete their own media
+    own_upload = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=normal_user_token_headers,
+        files={"file": ("mine.png", _make_png_bytes(), "image/png")},
+    )
+    assert own_upload.status_code == 200
+    own_id = own_upload.json()["id"]
+
+    own_patch = client.patch(
+        f"{settings.API_V1_STR}/media/{own_id}",
+        headers=normal_user_token_headers,
+        json={"alt_text": "My photo"},
+    )
+    assert own_patch.status_code == 200
+    assert own_patch.json()["alt_text"] == "My photo"
+
+    own_convert = client.post(
+        f"{settings.API_V1_STR}/media/{own_id}/convert-webp",
+        headers=normal_user_token_headers,
+    )
+    assert own_convert.status_code == 200
+    converted_key = own_convert.json()["storage_key"]
+    assert local_media_storage.exists(key=converted_key)
+
+    own_delete = client.delete(
+        f"{settings.API_V1_STR}/media/{own_id}",
+        headers=normal_user_token_headers,
+    )
+    assert own_delete.status_code == 200
+    assert not local_media_storage.exists(key=converted_key)
+
+
+def test_media_not_found_endpoints(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+) -> None:
+    _ = local_media_storage
+    missing_id = uuid.uuid4()
+    assert (
+        client.get(f"{settings.API_V1_STR}/media/{missing_id}/file").status_code == 404
+    )
+    assert (
+        client.patch(
+            f"{settings.API_V1_STR}/media/{missing_id}",
+            headers=superuser_token_headers,
+            json={"alt_text": "x"},
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            f"{settings.API_V1_STR}/media/{missing_id}/convert-webp",
+            headers=superuser_token_headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        client.delete(
+            f"{settings.API_V1_STR}/media/{missing_id}",
+            headers=superuser_token_headers,
+        ).status_code
+        == 404
+    )
+
+
+def test_upload_sanitizes_filename_and_guesses_extension(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+) -> None:
+    _ = local_media_storage
+    resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("..", b"plain content", "text/plain")},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["filename"] == "upload"
+    assert body["storage_key"].endswith(".txt")
+
+
+def test_upload_conversion_error_and_storage_rollback(
+    db: Session,
+    tmp_path: Path,
+) -> None:
+    storage = LocalStorageBackend(base_dir=tmp_path, api_v1_str=settings.API_V1_STR)
+    repo = MediaRepository(db)
+    service = MediaService(repo=repo, storage=storage)
+    superuser = UserRepository(db).get_by_email(settings.FIRST_SUPERUSER)
+    assert superuser is not None
+
+    # ImageConversionError during upload returns 400
+    with patch(
+        "app.media.service.convert_image_to_webp",
+        side_effect=ImageConversionError("corrupt"),
+    ):
+        with pytest.raises(HTTPException) as exc_info:
+            service.upload_media(
+                filename="bad.png",
+                content_type="image/png",
+                data=_make_png_bytes(),
+                current_user=superuser,
+                convert_to_webp=True,
+            )
+        assert exc_info.value.status_code == 400
+
+    # Storage file is cleaned up if DB create fails
+    with patch.object(repo, "create", side_effect=RuntimeError("db failure")):
+        with pytest.raises(RuntimeError, match="db failure"):
+            service.upload_media(
+                filename="orphan.txt",
+                content_type="text/plain",
+                data=b"orphan",
+                current_user=superuser,
+            )
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+    # New WebP file is cleaned up and original file preserved if DB save fails on convert
+    created = service.upload_media(
+        filename="keep.png",
+        content_type="image/png",
+        data=_make_png_bytes(),
+        current_user=superuser,
+    )
+    assert storage.exists(key=created.storage_key)
+
+    with patch.object(repo, "save", side_effect=RuntimeError("save failure")):
+        with pytest.raises(RuntimeError, match="save failure"):
+            service.convert_media_to_webp(
+                media_id=created.id,
+                current_user=superuser,
+            )
+
+    remaining_files = [p for p in tmp_path.rglob("*") if p.is_file()]
+    assert len(remaining_files) == 1
+    assert storage.exists(key=created.storage_key)
+
+    # Repository list_media supports filtering by owner_id
+    items, count = repo.list_media(owner_id=superuser.id)
+    assert count >= 1
+    assert all(item.owner_id == superuser.id for item in items)

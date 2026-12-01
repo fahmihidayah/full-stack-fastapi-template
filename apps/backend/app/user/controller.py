@@ -80,7 +80,7 @@ def recover_password_html_content(email: str, service: UserServiceDep) -> Any:
     """HTML Content for Password Recovery."""
     email_data = service.get_password_recovery_html(email=email)
     return HTMLResponse(
-        content=email_data.html_content, headers={"subject:": email_data.subject}
+        content=email_data.html_content, headers={"subject": email_data.subject}
     )
 
 
