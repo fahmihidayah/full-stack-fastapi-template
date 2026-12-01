@@ -60,7 +60,6 @@ def upload_media(
 @router.get("/", response_model=MediaListPublic)
 def read_media_list(
     service: MediaServiceDep,
-    current_user: CurrentUser,
     content_type_prefix: Annotated[
         str | None, Query(description="Filter by MIME prefix, e.g. 'image/'")
     ] = None,
@@ -69,7 +68,6 @@ def read_media_list(
 ) -> MediaListPublic:
     """Retrieve media records."""
     return service.list_media(
-        current_user=current_user,
         content_type_prefix=content_type_prefix,
         skip=skip,
         limit=limit,
@@ -79,21 +77,19 @@ def read_media_list(
 @router.get("/{id}", response_model=MediaPublic)
 def read_media(
     service: MediaServiceDep,
-    current_user: CurrentUser,
     id: uuid.UUID,
 ) -> MediaPublic:
     """Get media metadata by ID."""
-    return service.get_media(media_id=id, current_user=current_user)
+    return service.get_media(media_id=id)
 
 
 @router.get("/{id}/file")
 def download_media_file(
     service: MediaServiceDep,
-    current_user: CurrentUser,
     id: uuid.UUID,
 ) -> Response:
     """Download the raw stored file bytes for a media record."""
-    media, data = service.get_media_content(media_id=id, current_user=current_user)
+    media, data = service.get_media_content(media_id=id)
     safe_filename = media.filename.replace('"', "")
     return Response(
         content=data,

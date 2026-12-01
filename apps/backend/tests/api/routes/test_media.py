@@ -51,10 +51,7 @@ def test_upload_and_download_file(
     assert body["alt_text"] == "Welcome note"
     assert local_media_storage.exists(key=body["storage_key"])
 
-    file_resp = client.get(
-        f"{settings.API_V1_STR}/media/{body['id']}/file",
-        headers=superuser_token_headers,
-    )
+    file_resp = client.get(f"{settings.API_V1_STR}/media/{body['id']}/file")
     assert file_resp.status_code == 200
     assert file_resp.content == b"hello daycare"
     assert file_resp.headers["content-type"].startswith("text/plain")
@@ -134,10 +131,16 @@ def test_media_list_update_permissions_and_delete(
     media = upload_resp.json()
     media_id = media["id"]
 
-    # Normal user cannot read another user's media
-    forbidden_resp = client.get(
+    # Public GET endpoints work without authentication
+    public_get_resp = client.get(f"{settings.API_V1_STR}/media/{media_id}")
+    assert public_get_resp.status_code == 200
+    assert public_get_resp.json()["id"] == media_id
+
+    # Normal user cannot mutate another user's media
+    forbidden_resp = client.patch(
         f"{settings.API_V1_STR}/media/{media_id}",
         headers=normal_user_token_headers,
+        json={"alt_text": "Unauthorized"},
     )
     assert forbidden_resp.status_code == 403
 
@@ -151,11 +154,8 @@ def test_media_list_update_permissions_and_delete(
     assert patch_resp.json()["filename"] == "renamed.png"
     assert patch_resp.json()["alt_text"] == "Updated alt"
 
-    # List filtered by image/
-    list_resp = client.get(
-        f"{settings.API_V1_STR}/media/?content_type_prefix=image/",
-        headers=superuser_token_headers,
-    )
+    # List filtered by image/ without authentication
+    list_resp = client.get(f"{settings.API_V1_STR}/media/?content_type_prefix=image/")
     assert list_resp.status_code == 200
     assert list_resp.json()["count"] >= 1
 
@@ -167,10 +167,7 @@ def test_media_list_update_permissions_and_delete(
     assert del_resp.status_code == 200
     assert not local_media_storage.exists(key=media["storage_key"])
 
-    not_found_resp = client.get(
-        f"{settings.API_V1_STR}/media/{uuid.uuid4()}",
-        headers=superuser_token_headers,
-    )
+    not_found_resp = client.get(f"{settings.API_V1_STR}/media/{uuid.uuid4()}")
     assert not_found_resp.status_code == 404
 
 

@@ -55,14 +55,18 @@ class MediaService:
         url = self.storage.get_url(key=media.storage_key, media_id=media.id)
         return MediaPublic.model_validate(media, update={"url": url})
 
-    def _get_authorized_media(
-        self, *, media_id: uuid.UUID, current_user: User
-    ) -> Media:
+    def _get_media_or_404(self, *, media_id: uuid.UUID) -> Media:
         media = self.repo.get_by_id(media_id)
         if not media:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Media not found"
             )
+        return media
+
+    def _get_authorized_media(
+        self, *, media_id: uuid.UUID, current_user: User
+    ) -> Media:
+        media = self._get_media_or_404(media_id=media_id)
         if not current_user.is_superuser and media.owner_id != current_user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions"
@@ -72,15 +76,13 @@ class MediaService:
     def list_media(
         self,
         *,
-        current_user: User,
         content_type_prefix: str | None = None,
         skip: int = 0,
         limit: int = 100,
     ) -> MediaListPublic:
-        """List media visible to the current user."""
-        owner_id = None if current_user.is_superuser else current_user.id
+        """List media records."""
         items, count = self.repo.list_media(
-            owner_id=owner_id,
+            owner_id=None,
             content_type_prefix=content_type_prefix,
             skip=skip,
             limit=limit,
@@ -90,16 +92,14 @@ class MediaService:
             count=count,
         )
 
-    def get_media(self, *, media_id: uuid.UUID, current_user: User) -> MediaPublic:
+    def get_media(self, *, media_id: uuid.UUID) -> MediaPublic:
         """Get a single media record by ID."""
-        media = self._get_authorized_media(media_id=media_id, current_user=current_user)
+        media = self._get_media_or_404(media_id=media_id)
         return self._to_public(media)
 
-    def get_media_content(
-        self, *, media_id: uuid.UUID, current_user: User
-    ) -> tuple[Media, bytes]:
-        """Read raw bytes of an authorized media record from storage."""
-        media = self._get_authorized_media(media_id=media_id, current_user=current_user)
+    def get_media_content(self, *, media_id: uuid.UUID) -> tuple[Media, bytes]:
+        """Read raw bytes of a media record from storage."""
+        media = self._get_media_or_404(media_id=media_id)
         try:
             data = self.storage.read(key=media.storage_key)
         except MediaFileNotFoundError:
