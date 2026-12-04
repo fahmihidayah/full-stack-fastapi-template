@@ -6,7 +6,7 @@ import { postQueryOptions } from "@/components/Posts/queries"
 import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
-export const Route = createFileRoute("/_layout/posts/$postId/edit")({
+export const Route = createFileRoute("/admin/posts/$postId/edit")({
   component: EditPostPage,
   head: () => ({
     meta: [
@@ -31,7 +31,7 @@ function EditPostPage() {
   }
 
   if (!user.is_superuser && user.id !== post.author_id) {
-    return <Navigate to="/posts/$postId" params={{ postId }} replace />
+    return <Navigate to="/admin/posts/$postId" params={{ postId }} replace />
   }
 
   return <PostComposer key={post.id} post={post} />

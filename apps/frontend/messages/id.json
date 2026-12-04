@@ -205,5 +205,20 @@
   "editor_link_url": "URL",
   "editor_link_apply": "Terapkan",
   "editor_link_remove": "Hapus tautan",
-  "editor_link_invalid": "Masukkan URL yang valid"
+  "editor_link_invalid": "Masukkan URL yang valid",
+  "landing_page_title": "Template FastAPI",
+  "landing_badge": "Template Awal",
+  "landing_hero_title": "Siap untuk aplikasi Anda berikutnya",
+  "landing_hero_subtitle": "Titik awal publik yang bersih dengan dukungan FastAPI dan TanStack Start. Sesuaikan halaman ini untuk produk Anda sementara ruang kerja terautentikasi berada di /admin.",
+  "landing_cta_get_started": "Mulai Sekarang",
+  "landing_cta_admin": "Buka Admin",
+  "landing_cta_dashboard": "Ke Dasbor",
+  "landing_feature_admin_title": "Ruang Kerja Admin",
+  "landing_feature_admin_description": "Kelola pengguna, item, dan tulisan di area /admin yang terlindungi dengan kontrol akses berbasis peran.",
+  "landing_feature_stack_title": "Full Stack Type-Safe",
+  "landing_feature_stack_description": "FastAPI, SQLModel, TanStack Start SSR, dan klien OpenAPI otomatis yang sudah terhubung menyeluruh.",
+  "landing_feature_custom_title": "Siap Disesuaikan",
+  "landing_feature_custom_description": "Dibangun dengan Tailwind CSS v4, Shadcn UI, mode gelap, dan Paraglide i18n agar Anda dapat merilis lebih cepat.",
+  "landing_next_steps_title": "Mulai membangun di sini",
+  "landing_next_steps_description": "Edit src/routes/index.tsx untuk mengganti halaman awal ini dengan halaman utama produk Anda sendiri."
 }

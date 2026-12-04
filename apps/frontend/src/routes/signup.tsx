@@ -52,7 +52,7 @@ export const Route = createFileRoute("/signup")({
     )
     if (user) {
       throw redirect({
-        to: "/",
+        to: "/admin",
       })
     }
   },

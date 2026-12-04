@@ -40,7 +40,7 @@ export const Route = createFileRoute("/recover-password")({
     )
     if (user) {
       throw redirect({
-        to: "/",
+        to: "/admin",
       })
     }
   },

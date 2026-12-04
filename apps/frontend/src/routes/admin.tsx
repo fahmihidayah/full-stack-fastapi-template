@@ -9,8 +9,8 @@ import {
 } from "@/components/ui/sidebar"
 import { currentUserQueryOptions } from "@/features/user/queries"
 
-export const Route = createFileRoute("/_layout")({
-  component: Layout,
+export const Route = createFileRoute("/admin")({
+  component: AdminLayout,
   beforeLoad: async ({ context }) => {
     const user = await context.queryClient.ensureQueryData(
       currentUserQueryOptions,
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_layout")({
   },
 })
 
-function Layout() {
+function AdminLayout() {
   return (
     <SidebarProvider>
       <AppSidebar />

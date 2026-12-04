@@ -36,7 +36,7 @@ export function PostNotFound() {
         {m.posts_not_found_description()}
       </p>
       <Button asChild variant="outline" className="mt-6">
-        <Link to="/posts">
+        <Link to="/admin/posts">
           <ArrowLeft className="mr-2 h-4 w-4" />
           {m.posts_back_to_posts()}
         </Link>

@@ -18,13 +18,16 @@ export function AppSidebar() {
   const { user: currentUser } = useAuth()
 
   const baseItems: Item[] = [
-    { icon: Home, title: m.nav_dashboard(), path: "/" },
-    { icon: Briefcase, title: m.nav_items(), path: "/items" },
-    { icon: Newspaper, title: m.nav_posts(), path: "/posts" },
+    { icon: Home, title: m.nav_dashboard(), path: "/admin" },
+    { icon: Briefcase, title: m.nav_items(), path: "/admin/items" },
+    { icon: Newspaper, title: m.nav_posts(), path: "/admin/posts" },
   ]
 
   const items = currentUser?.is_superuser
-    ? [...baseItems, { icon: Users, title: m.nav_admin(), path: "/admin" }]
+    ? [
+        ...baseItems,
+        { icon: Users, title: m.nav_admin(), path: "/admin/users" },
+      ]
     : baseItems
 
   return (

@@ -12,7 +12,7 @@ export function PostCard({ post }: { post: PostSummary }) {
       <PostByline post={post} size="sm" />
 
       <Link
-        to="/posts/$postId"
+        to="/admin/posts/$postId"
         params={{ postId: post.id }}
         className="group block space-y-2"
       >
@@ -30,7 +30,7 @@ export function PostCard({ post }: { post: PostSummary }) {
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {post.category && (
             <Link
-              to="/posts"
+              to="/admin/posts"
               search={{ category: post.category.id }}
               className="inline-flex"
             >

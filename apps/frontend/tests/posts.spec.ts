@@ -5,7 +5,7 @@ import { randomEmail, randomItemTitle, randomPassword } from "./utils/random"
 import { logInUser } from "./utils/user"
 
 test("Posts feed shows heading, tabs, and Write link", async ({ page }) => {
-  await page.goto("/posts")
+  await page.goto("/admin/posts")
   await expect(page.getByRole("heading", { name: "Posts" })).toBeVisible()
   await expect(page.getByRole("tab", { name: "Published" })).toBeVisible()
   await expect(page.getByRole("tab", { name: "My drafts" })).toBeVisible()
@@ -28,7 +28,7 @@ test.describe("Posts authoring and lifecycle", () => {
 
   test("Validation toasts on empty title and empty body", async ({ page }) => {
     await logInUser(page, authorEmail, authorPassword)
-    await page.goto("/posts/new")
+    await page.goto("/admin/posts/new")
 
     await page.getByRole("button", { name: "Save draft" }).click()
     await expect(page.getByText("Title is required")).toBeVisible()
@@ -42,7 +42,7 @@ test.describe("Posts authoring and lifecycle", () => {
     page,
   }) => {
     await logInUser(page, authorEmail, authorPassword)
-    await page.goto("/posts/new")
+    await page.goto("/admin/posts/new")
 
     const title = `Rich Post ${randomItemTitle()}`
     await fillPostTitle(page, title)
@@ -100,7 +100,7 @@ test.describe("Posts authoring and lifecycle", () => {
     const postUrl = page.url()
 
     // Search in feed
-    await page.goto("/posts")
+    await page.goto("/admin/posts")
     await page.getByPlaceholder("Search posts...").fill(title)
     await expect(page.getByTestId("post-card").first()).toContainText(title)
 
@@ -110,7 +110,7 @@ test.describe("Posts authoring and lifecycle", () => {
     await page.getByRole("button", { name: "Unpublish" }).click()
     await expect(page.getByText("Draft saved")).toBeVisible()
 
-    await page.goto("/posts?tab=drafts")
+    await page.goto("/admin/posts?tab=drafts")
     await expect(page.getByTestId("post-card").first()).toContainText(title)
     await page.getByRole("link", { name: title }).click()
 
@@ -128,39 +128,39 @@ test.describe("Posts authoring and lifecycle", () => {
     await logInUser(page, authorEmail, authorPassword)
 
     // Create a draft
-    await page.goto("/posts/new")
+    await page.goto("/admin/posts/new")
     const draftTitle = `Private Draft ${randomItemTitle()}`
     await fillPostTitle(page, draftTitle)
     await typePostBody(page, "Secret draft body")
     await page.getByRole("button", { name: "Save draft" }).click()
     await expect(page.getByText("Draft saved")).toBeVisible()
-    const draftId = page.url().split("/posts/")[1].split("/")[0]
+    const draftId = page.url().split("/admin/posts/")[1].split("/")[0]
 
     // Create a published post
-    await page.goto("/posts/new")
+    await page.goto("/admin/posts/new")
     const pubTitle = `Public Story ${randomItemTitle()}`
     await fillPostTitle(page, pubTitle)
     await typePostBody(page, "Public body text")
     await page.getByRole("button", { name: "Publish" }).click()
     await expect(page.getByText("Post published successfully")).toBeVisible()
-    const pubId = page.url().split("/posts/")[1].split("/")[0]
+    const pubId = page.url().split("/admin/posts/")[1].split("/")[0]
 
     // Switch to another regular user
     await page.context().clearCookies()
     await logInUser(page, otherEmail, otherPassword)
 
     // Other user cannot see author's draft
-    await page.goto(`/posts/${draftId}`)
+    await page.goto(`/admin/posts/${draftId}`)
     await expect(page.getByText("Post not found")).toBeVisible()
 
     // Other user can read published post but cannot see Edit/Delete
-    await page.goto(`/posts/${pubId}`)
+    await page.goto(`/admin/posts/${pubId}`)
     await expect(page.getByRole("heading", { name: pubTitle })).toBeVisible()
     await expect(page.getByRole("link", { name: "Edit" })).not.toBeVisible()
     await expect(page.getByRole("button", { name: "Delete" })).not.toBeVisible()
 
-    // Visiting /edit redirects back to /posts/:id
-    await page.goto(`/posts/${pubId}/edit`)
-    await expect(page).toHaveURL(new RegExp(`/posts/${pubId}$`))
+    // Visiting /edit redirects back to /admin/posts/:id
+    await page.goto(`/admin/posts/${pubId}/edit`)
+    await expect(page).toHaveURL(new RegExp(`/admin/posts/${pubId}$`))
   })
 })

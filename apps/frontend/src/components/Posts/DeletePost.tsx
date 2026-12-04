@@ -31,7 +31,7 @@ export function DeletePost({ id, title }: { id: string; title: string }) {
       showSuccessToast(m.posts_deleted_success())
       setOpen(false)
       queryClient.removeQueries({ queryKey: postKeys.detail(id) })
-      navigate({ to: "/posts" })
+      navigate({ to: "/admin/posts" })
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {

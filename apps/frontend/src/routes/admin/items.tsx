@@ -10,7 +10,7 @@ import PendingItems from "@/features/items/components/PendingItems"
 import { itemsQueryOptions } from "@/features/items/queries"
 import { m } from "@/paraglide/messages"
 
-export const Route = createFileRoute("/_layout/items")({
+export const Route = createFileRoute("/admin/items")({
   component: Items,
   loader: ({ context }) =>
     context.queryClient.ensureQueryData(itemsQueryOptions()),

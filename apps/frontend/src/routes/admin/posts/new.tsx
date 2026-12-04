@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { PostComposer } from "@/components/Posts/PostComposer"
 import { m } from "@/paraglide/messages"
 
-export const Route = createFileRoute("/_layout/posts/new")({
+export const Route = createFileRoute("/admin/posts/new")({
   component: NewPostPage,
   head: () => ({
     meta: [

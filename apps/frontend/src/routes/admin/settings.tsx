@@ -7,7 +7,7 @@ import UserInformation from "@/features/user/components/settings/UserInformation
 import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
-export const Route = createFileRoute("/_layout/settings")({
+export const Route = createFileRoute("/admin/settings")({
   component: UserSettings,
   head: () => ({
     meta: [

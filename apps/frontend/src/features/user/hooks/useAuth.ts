@@ -42,7 +42,7 @@ const useAuth = () => {
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["currentUser"] })
-      navigate({ to: "/" })
+      navigate({ to: "/admin" })
     },
     onError: handleError.bind(showErrorToast),
   })

@@ -21,7 +21,7 @@ const NotFound = () => {
         {m.not_found_description()}
       </p>
       <div className="z-10">
-        <Link to="/">
+        <Link to="/admin">
           <Button className="mt-4">{m.not_found_go_back()}</Button>
         </Link>
       </div>

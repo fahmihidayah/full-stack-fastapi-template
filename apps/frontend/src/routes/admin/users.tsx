@@ -14,12 +14,12 @@ import useAuth from "@/features/user/hooks/useAuth"
 import { usersQueryOptions } from "@/features/user/queries"
 import { m } from "@/paraglide/messages"
 
-export const Route = createFileRoute("/_layout/admin")({
-  component: Admin,
+export const Route = createFileRoute("/admin/users")({
+  component: AdminUsers,
   beforeLoad: async ({ context }) => {
     if (!context.user.is_superuser) {
       throw redirect({
-        to: "/",
+        to: "/admin",
       })
     }
   },
@@ -54,7 +54,7 @@ function UsersTable() {
   )
 }
 
-function Admin() {
+function AdminUsers() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">

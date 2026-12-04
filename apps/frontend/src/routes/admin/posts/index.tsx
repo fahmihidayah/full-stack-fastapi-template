@@ -24,7 +24,7 @@ const postsSearchSchema = z.object({
   page: z.coerce.number().int().min(1).optional().catch(undefined),
 })
 
-export const Route = createFileRoute("/_layout/posts/")({
+export const Route = createFileRoute("/admin/posts/")({
   validateSearch: postsSearchSchema,
   component: PostsFeedPage,
   head: () => ({
@@ -97,7 +97,7 @@ function PostsFeedPage() {
           <p className="text-muted-foreground">{m.posts_subheading()}</p>
         </div>
         <Button asChild>
-          <Link to="/posts/new">
+          <Link to="/admin/posts/new">
             <PenLine className="mr-2 h-4 w-4" />
             {m.posts_write()}
           </Link>

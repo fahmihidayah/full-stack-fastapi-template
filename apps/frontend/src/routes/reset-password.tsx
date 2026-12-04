@@ -56,7 +56,7 @@ export const Route = createFileRoute("/reset-password")({
       currentUserQueryOptions,
     )
     if (user) {
-      throw redirect({ to: "/" })
+      throw redirect({ to: "/admin" })
     }
     if (!search.token) {
       throw redirect({ to: "/login" })

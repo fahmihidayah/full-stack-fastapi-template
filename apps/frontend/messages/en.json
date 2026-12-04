@@ -205,5 +205,20 @@
   "editor_link_url": "URL",
   "editor_link_apply": "Apply",
   "editor_link_remove": "Remove link",
-  "editor_link_invalid": "Please enter a valid URL"
+  "editor_link_invalid": "Please enter a valid URL",
+  "landing_page_title": "FastAPI Template",
+  "landing_badge": "Starter Template",
+  "landing_hero_title": "Ready for your next application",
+  "landing_hero_subtitle": "A clean, public starting point backed by FastAPI and TanStack Start. Customize this page for your product while your authenticated workspace lives under /admin.",
+  "landing_cta_get_started": "Get Started",
+  "landing_cta_admin": "Open Admin",
+  "landing_cta_dashboard": "Go to Dashboard",
+  "landing_feature_admin_title": "Admin Workspace",
+  "landing_feature_admin_description": "Manage users, items, and posts in a protected /admin area with role-based access control.",
+  "landing_feature_stack_title": "Type-Safe Full Stack",
+  "landing_feature_stack_description": "FastAPI, SQLModel, TanStack Start SSR, and generated OpenAPI clients wired up end to end.",
+  "landing_feature_custom_title": "Ready to Customize",
+  "landing_feature_custom_description": "Built with Tailwind CSS v4, Shadcn UI, dark mode, and Paraglide i18n so you can ship faster.",
+  "landing_next_steps_title": "Start building here",
+  "landing_next_steps_description": "Edit src/routes/index.tsx to replace this starter page with your own landing page or public storefront."
 }

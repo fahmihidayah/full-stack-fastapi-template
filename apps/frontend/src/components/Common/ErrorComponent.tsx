@@ -20,7 +20,7 @@ const ErrorComponent = () => {
       <p className="text-lg text-muted-foreground mb-4 text-center z-10">
         {m.error_description()}
       </p>
-      <Link to="/">
+      <Link to="/admin">
         <Button>{m.error_go_home()}</Button>
       </Link>
     </div>

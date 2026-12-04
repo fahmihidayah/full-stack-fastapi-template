@@ -9,22 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as LayoutRouteImport } from './routes/_layout'
+import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecoverPasswordRouteImport } from './routes/recover-password'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
-import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
-import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
-import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
-import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
-import { Route as LayoutPostsIndexRouteImport } from './routes/_layout/posts/index'
-import { Route as LayoutPostsNewRouteImport } from './routes/_layout/posts/new'
-import { Route as LayoutPostsPostIdIndexRouteImport } from './routes/_layout/posts/$postId/index'
-import { Route as LayoutPostsPostIdEditRouteImport } from './routes/_layout/posts/$postId/edit'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminItemsRouteImport } from './routes/admin/items'
+import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
+import { Route as AdminPostsIndexRouteImport } from './routes/admin/posts/index'
+import { Route as AdminPostsNewRouteImport } from './routes/admin/posts/new'
+import { Route as AdminPostsPostIdIndexRouteImport } from './routes/admin/posts/$postId/index'
+import { Route as AdminPostsPostIdEditRouteImport } from './routes/admin/posts/$postId/edit'
 
-const LayoutRoute = LayoutRouteImport.update({
-  id: '/_layout',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -47,139 +54,148 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LayoutIndexRoute = LayoutIndexRouteImport.update({
+const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
-const LayoutAdminRoute = LayoutAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => LayoutRoute,
-} as any)
-const LayoutItemsRoute = LayoutItemsRouteImport.update({
+const AdminItemsRoute = AdminItemsRouteImport.update({
   id: '/items',
   path: '/items',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
-const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
-const LayoutPostsIndexRoute = LayoutPostsIndexRouteImport.update({
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPostsIndexRoute = AdminPostsIndexRouteImport.update({
   id: '/posts/',
   path: '/posts/',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
-const LayoutPostsNewRoute = LayoutPostsNewRouteImport.update({
+const AdminPostsNewRoute = AdminPostsNewRouteImport.update({
   id: '/posts/new',
   path: '/posts/new',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
-const LayoutPostsPostIdIndexRoute = LayoutPostsPostIdIndexRouteImport.update({
+const AdminPostsPostIdIndexRoute = AdminPostsPostIdIndexRouteImport.update({
   id: '/posts/$postId/',
   path: '/posts/$postId/',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
-const LayoutPostsPostIdEditRoute = LayoutPostsPostIdEditRouteImport.update({
+const AdminPostsPostIdEditRoute = AdminPostsPostIdEditRouteImport.update({
   id: '/posts/$postId/edit',
   path: '/posts/$postId/edit',
-  getParentRoute: () => LayoutRoute,
+  getParentRoute: () => AdminRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof LayoutIndexRoute
+  '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
-  '/admin': typeof LayoutAdminRoute
-  '/items': typeof LayoutItemsRoute
-  '/settings': typeof LayoutSettingsRoute
-  '/posts/new': typeof LayoutPostsNewRoute
-  '/posts/': typeof LayoutPostsIndexRoute
-  '/posts/$postId/edit': typeof LayoutPostsPostIdEditRoute
-  '/posts/$postId/': typeof LayoutPostsPostIdIndexRoute
+  '/admin/items': typeof AdminItemsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/posts/new': typeof AdminPostsNewRoute
+  '/admin/posts/': typeof AdminPostsIndexRoute
+  '/admin/posts/$postId/edit': typeof AdminPostsPostIdEditRoute
+  '/admin/posts/$postId/': typeof AdminPostsPostIdIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
-  '/admin': typeof LayoutAdminRoute
-  '/items': typeof LayoutItemsRoute
-  '/settings': typeof LayoutSettingsRoute
-  '/': typeof LayoutIndexRoute
-  '/posts/new': typeof LayoutPostsNewRoute
-  '/posts': typeof LayoutPostsIndexRoute
-  '/posts/$postId/edit': typeof LayoutPostsPostIdEditRoute
-  '/posts/$postId': typeof LayoutPostsPostIdIndexRoute
+  '/admin/items': typeof AdminItemsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin': typeof AdminIndexRoute
+  '/admin/posts/new': typeof AdminPostsNewRoute
+  '/admin/posts': typeof AdminPostsIndexRoute
+  '/admin/posts/$postId/edit': typeof AdminPostsPostIdEditRoute
+  '/admin/posts/$postId': typeof AdminPostsPostIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_layout': typeof LayoutRouteWithChildren
+  '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/recover-password': typeof RecoverPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
-  '/_layout/admin': typeof LayoutAdminRoute
-  '/_layout/items': typeof LayoutItemsRoute
-  '/_layout/settings': typeof LayoutSettingsRoute
-  '/_layout/': typeof LayoutIndexRoute
-  '/_layout/posts/new': typeof LayoutPostsNewRoute
-  '/_layout/posts/': typeof LayoutPostsIndexRoute
-  '/_layout/posts/$postId/edit': typeof LayoutPostsPostIdEditRoute
-  '/_layout/posts/$postId/': typeof LayoutPostsPostIdIndexRoute
+  '/admin/items': typeof AdminItemsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/users': typeof AdminUsersRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/posts/new': typeof AdminPostsNewRoute
+  '/admin/posts/': typeof AdminPostsIndexRoute
+  '/admin/posts/$postId/edit': typeof AdminPostsPostIdEditRoute
+  '/admin/posts/$postId/': typeof AdminPostsPostIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/login'
     | '/recover-password'
     | '/reset-password'
     | '/signup'
-    | '/admin'
-    | '/items'
-    | '/settings'
-    | '/posts/new'
-    | '/posts/'
-    | '/posts/$postId/edit'
-    | '/posts/$postId/'
+    | '/admin/items'
+    | '/admin/settings'
+    | '/admin/users'
+    | '/admin/'
+    | '/admin/posts/new'
+    | '/admin/posts/'
+    | '/admin/posts/$postId/edit'
+    | '/admin/posts/$postId/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/'
     | '/login'
     | '/recover-password'
     | '/reset-password'
     | '/signup'
+    | '/admin/items'
+    | '/admin/settings'
+    | '/admin/users'
     | '/admin'
-    | '/items'
-    | '/settings'
-    | '/'
-    | '/posts/new'
-    | '/posts'
-    | '/posts/$postId/edit'
-    | '/posts/$postId'
+    | '/admin/posts/new'
+    | '/admin/posts'
+    | '/admin/posts/$postId/edit'
+    | '/admin/posts/$postId'
   id:
     | '__root__'
-    | '/_layout'
+    | '/'
+    | '/admin'
     | '/login'
     | '/recover-password'
     | '/reset-password'
     | '/signup'
-    | '/_layout/admin'
-    | '/_layout/items'
-    | '/_layout/settings'
-    | '/_layout/'
-    | '/_layout/posts/new'
-    | '/_layout/posts/'
-    | '/_layout/posts/$postId/edit'
-    | '/_layout/posts/$postId/'
+    | '/admin/items'
+    | '/admin/settings'
+    | '/admin/users'
+    | '/admin/'
+    | '/admin/posts/new'
+    | '/admin/posts/'
+    | '/admin/posts/$postId/edit'
+    | '/admin/posts/$postId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  LayoutRoute: typeof LayoutRouteWithChildren
+  IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   LoginRoute: typeof LoginRoute
   RecoverPasswordRoute: typeof RecoverPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -188,11 +204,18 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_layout': {
-      id: '/_layout'
-      path: ''
+    '/': {
+      id: '/'
+      path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof LayoutRouteImport
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -223,92 +246,92 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_layout/': {
-      id: '/_layout/'
+    '/admin/': {
+      id: '/admin/'
       path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof LayoutIndexRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_layout/admin': {
-      id: '/_layout/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof LayoutAdminRouteImport
-      parentRoute: typeof LayoutRoute
-    }
-    '/_layout/items': {
-      id: '/_layout/items'
+    '/admin/items': {
+      id: '/admin/items'
       path: '/items'
-      fullPath: '/items'
-      preLoaderRoute: typeof LayoutItemsRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/items'
+      preLoaderRoute: typeof AdminItemsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_layout/settings': {
-      id: '/_layout/settings'
+    '/admin/settings': {
+      id: '/admin/settings'
       path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof LayoutSettingsRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_layout/posts/': {
-      id: '/_layout/posts/'
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/posts/': {
+      id: '/admin/posts/'
       path: '/posts'
-      fullPath: '/posts/'
-      preLoaderRoute: typeof LayoutPostsIndexRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/posts/'
+      preLoaderRoute: typeof AdminPostsIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_layout/posts/new': {
-      id: '/_layout/posts/new'
+    '/admin/posts/new': {
+      id: '/admin/posts/new'
       path: '/posts/new'
-      fullPath: '/posts/new'
-      preLoaderRoute: typeof LayoutPostsNewRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/posts/new'
+      preLoaderRoute: typeof AdminPostsNewRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_layout/posts/$postId/': {
-      id: '/_layout/posts/$postId/'
+    '/admin/posts/$postId/': {
+      id: '/admin/posts/$postId/'
       path: '/posts/$postId'
-      fullPath: '/posts/$postId/'
-      preLoaderRoute: typeof LayoutPostsPostIdIndexRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/posts/$postId/'
+      preLoaderRoute: typeof AdminPostsPostIdIndexRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/_layout/posts/$postId/edit': {
-      id: '/_layout/posts/$postId/edit'
+    '/admin/posts/$postId/edit': {
+      id: '/admin/posts/$postId/edit'
       path: '/posts/$postId/edit'
-      fullPath: '/posts/$postId/edit'
-      preLoaderRoute: typeof LayoutPostsPostIdEditRouteImport
-      parentRoute: typeof LayoutRoute
+      fullPath: '/admin/posts/$postId/edit'
+      preLoaderRoute: typeof AdminPostsPostIdEditRouteImport
+      parentRoute: typeof AdminRoute
     }
   }
 }
 
-interface LayoutRouteChildren {
-  LayoutAdminRoute: typeof LayoutAdminRoute
-  LayoutItemsRoute: typeof LayoutItemsRoute
-  LayoutSettingsRoute: typeof LayoutSettingsRoute
-  LayoutIndexRoute: typeof LayoutIndexRoute
-  LayoutPostsNewRoute: typeof LayoutPostsNewRoute
-  LayoutPostsIndexRoute: typeof LayoutPostsIndexRoute
-  LayoutPostsPostIdEditRoute: typeof LayoutPostsPostIdEditRoute
-  LayoutPostsPostIdIndexRoute: typeof LayoutPostsPostIdIndexRoute
+interface AdminRouteChildren {
+  AdminItemsRoute: typeof AdminItemsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminPostsNewRoute: typeof AdminPostsNewRoute
+  AdminPostsIndexRoute: typeof AdminPostsIndexRoute
+  AdminPostsPostIdEditRoute: typeof AdminPostsPostIdEditRoute
+  AdminPostsPostIdIndexRoute: typeof AdminPostsPostIdIndexRoute
 }
 
-const LayoutRouteChildren: LayoutRouteChildren = {
-  LayoutAdminRoute: LayoutAdminRoute,
-  LayoutItemsRoute: LayoutItemsRoute,
-  LayoutSettingsRoute: LayoutSettingsRoute,
-  LayoutIndexRoute: LayoutIndexRoute,
-  LayoutPostsNewRoute: LayoutPostsNewRoute,
-  LayoutPostsIndexRoute: LayoutPostsIndexRoute,
-  LayoutPostsPostIdEditRoute: LayoutPostsPostIdEditRoute,
-  LayoutPostsPostIdIndexRoute: LayoutPostsPostIdIndexRoute,
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminItemsRoute: AdminItemsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminPostsNewRoute: AdminPostsNewRoute,
+  AdminPostsIndexRoute: AdminPostsIndexRoute,
+  AdminPostsPostIdEditRoute: AdminPostsPostIdEditRoute,
+  AdminPostsPostIdIndexRoute: AdminPostsPostIdIndexRoute,
 }
 
-const LayoutRouteWithChildren =
-  LayoutRoute._addFileChildren(LayoutRouteChildren)
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
-  LayoutRoute: LayoutRouteWithChildren,
+  IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   LoginRoute: LoginRoute,
   RecoverPasswordRoute: RecoverPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,

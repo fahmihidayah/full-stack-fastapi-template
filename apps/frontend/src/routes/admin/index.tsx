@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
-export const Route = createFileRoute("/_layout/")({
+export const Route = createFileRoute("/admin/")({
   component: Dashboard,
   head: () => ({
     meta: [
