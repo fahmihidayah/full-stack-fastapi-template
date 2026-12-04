@@ -3,6 +3,11 @@ import { Link, useBlocker, useNavigate } from "@tanstack/react-router"
 import { ArrowLeft } from "lucide-react"
 import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import type { PostPublic, PostStatus } from "@/client"
+import { EMPTY_RICH_TEXT } from "@/components/RichText/nodes"
+import {
+  type RichTextChange,
+  RichTextEditor,
+} from "@/components/RichText/RichTextEditor"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { LoadingButton } from "@/components/ui/loading-button"
@@ -14,20 +19,20 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
+  categoriesQueryOptions,
+  categoryKeys,
+  postKeys,
+} from "@/features/posts/queries"
+import {
   createPostFn,
   updatePostFn,
+  uploadMediaFn,
 } from "@/features/posts/server/posts.functions"
 import useAuth from "@/features/user/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
 import { handleError } from "@/utils"
-import {
-  EMPTY_DOCUMENT,
-  PostEditor,
-  type PostEditorChange,
-} from "./editor/PostEditor"
 import { DraftBadge } from "./PostMeta"
-import { categoriesQueryOptions, categoryKeys, postKeys } from "./queries"
 
 const NO_CATEGORY = "__none__"
 
@@ -81,7 +86,7 @@ export function PostComposer({ post }: { post?: PostPublic }) {
 
   const [title, setTitle] = useState(post?.title ?? "")
   const [categoryId, setCategoryId] = useState(post?.category_id ?? NO_CATEGORY)
-  const contentRef = useRef<string>(post?.content ?? EMPTY_DOCUMENT)
+  const contentRef = useRef<string>(post?.content ?? EMPTY_RICH_TEXT)
   const [isEmpty, setIsEmpty] = useState(!post)
   const [pendingStatus, setPendingStatus] = useState<PostStatus | null>(null)
   const dirtyRef = useRef(false)
@@ -151,12 +156,31 @@ export function PostComposer({ post }: { post?: PostPublic }) {
     },
   })
 
-  const handleEditorChange = useCallback((change: PostEditorChange) => {
+  const handleEditorChange = useCallback((change: RichTextChange) => {
     if (change.content !== contentRef.current) {
       dirtyRef.current = true
     }
     contentRef.current = change.content
     setIsEmpty(change.isEmpty)
+  }, [])
+
+  const handleImageUpload = useCallback(async (file: File) => {
+    const altText = file.name.replace(/\.[^.]+$/, "").slice(0, 255)
+    const formData = new FormData()
+    formData.append("file", file)
+    if (altText) {
+      formData.append("alt_text", altText)
+    }
+    const data = await uploadMediaFn({ data: formData })
+    if (!data.url) {
+      return null
+    }
+    return {
+      src: data.url,
+      altText: data.alt_text ?? altText,
+      width: data.width ?? null,
+      height: data.height ?? null,
+    }
   }, [])
 
   const handleSubmit = (targetStatus: PostStatus) => {
@@ -265,9 +289,13 @@ export function PostComposer({ post }: { post?: PostPublic }) {
         }}
       />
 
-      <PostEditor
+      <RichTextEditor
         initialContent={post?.content}
         onChange={handleEditorChange}
+        onImageUpload={handleImageUpload}
+        placeholder={m.posts_body_placeholder()}
+        namespace="post-editor"
+        testId="post-editor"
       />
     </div>
   )

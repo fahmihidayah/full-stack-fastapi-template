@@ -1,8 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Navigate } from "@tanstack/react-router"
-import { PostComposer } from "@/components/Posts/PostComposer"
-import { PostNotFound, PostSkeleton } from "@/components/Posts/PostStates"
-import { postQueryOptions } from "@/components/Posts/queries"
+import { PostComposer } from "@/features/posts/components/PostComposer"
+import {
+  PostNotFound,
+  PostSkeleton,
+} from "@/features/posts/components/PostStates"
+import { postQueryOptions } from "@/features/posts/queries"
 import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 

@@ -30,7 +30,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { uploadMediaFn } from "@/features/posts/server/posts.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { cn } from "@/lib/utils"
 import { m } from "@/paraglide/messages"
@@ -38,9 +37,14 @@ import { handleError } from "@/utils"
 import {
   type BlockType,
   INSERT_IMAGE_COMMAND,
+  type InsertImagePayload,
   OPEN_LINK_DIALOG_COMMAND,
 } from "./commands"
 import { setBlockType, useSelectionState } from "./useSelectionState"
+
+export type ImageUploadHandler = (
+  file: File,
+) => Promise<InsertImagePayload | null>
 
 function ToolbarButton({
   active,
@@ -73,7 +77,11 @@ function ToolbarButton({
   )
 }
 
-export function ToolbarPlugin() {
+export function ToolbarPlugin({
+  onImageUpload,
+}: {
+  onImageUpload?: ImageUploadHandler
+}) {
   const [editor] = useLexicalComposerContext()
   const selection = useSelectionState(editor)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -83,7 +91,7 @@ export function ToolbarPlugin() {
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ""
-    if (!file) {
+    if (!file || !onImageUpload) {
       return
     }
     if (!file.type.startsWith("image/")) {
@@ -91,23 +99,11 @@ export function ToolbarPlugin() {
       return
     }
 
-    const altText = file.name.replace(/\.[^.]+$/, "").slice(0, 255)
-    const formData = new FormData()
-    formData.append("file", file)
-    if (altText) {
-      formData.append("alt_text", altText)
-    }
-
     setUploading(true)
     try {
-      const data = await uploadMediaFn({ data: formData })
-      if (data.url) {
-        editor.dispatchCommand(INSERT_IMAGE_COMMAND, {
-          src: data.url,
-          altText: data.alt_text ?? altText,
-          width: data.width ?? null,
-          height: data.height ?? null,
-        })
+      const payload = await onImageUpload(file)
+      if (payload?.src) {
+        editor.dispatchCommand(INSERT_IMAGE_COMMAND, payload)
       }
     } catch (err) {
       handleError.call(
@@ -256,27 +252,31 @@ export function ToolbarPlugin() {
         <AlignJustify className="h-4 w-4" />
       </ToolbarButton>
 
-      <Separator orientation="vertical" className="mx-1 h-5" />
+      {onImageUpload && (
+        <>
+          <Separator orientation="vertical" className="mx-1 h-5" />
 
-      <ToolbarButton
-        label={m.editor_image()}
-        disabled={uploading}
-        onClick={() => fileInputRef.current?.click()}
-      >
-        {uploading ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <ImageIcon className="h-4 w-4" />
-        )}
-      </ToolbarButton>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        data-testid="editor-image-input"
-        className="hidden"
-        onChange={handleImageSelect}
-      />
+          <ToolbarButton
+            label={m.editor_image()}
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ImageIcon className="h-4 w-4" />
+            )}
+          </ToolbarButton>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            data-testid="editor-image-input"
+            className="hidden"
+            onChange={handleImageSelect}
+          />
+        </>
+      )}
     </div>
   )
 }

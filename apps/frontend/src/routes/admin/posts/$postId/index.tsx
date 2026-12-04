@@ -1,13 +1,16 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ArrowLeft, Pencil } from "lucide-react"
-import { DeletePost } from "@/components/Posts/DeletePost"
-import { PostViewer } from "@/components/Posts/editor/PostViewer"
-import { DraftBadge, PostByline } from "@/components/Posts/PostMeta"
-import { PostNotFound, PostSkeleton } from "@/components/Posts/PostStates"
-import { postQueryOptions } from "@/components/Posts/queries"
+import { RichTextViewer } from "@/components/RichText/RichTextViewer"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DeletePost } from "@/features/posts/components/DeletePost"
+import { DraftBadge, PostByline } from "@/features/posts/components/PostMeta"
+import {
+  PostNotFound,
+  PostSkeleton,
+} from "@/features/posts/components/PostStates"
+import { postQueryOptions } from "@/features/posts/queries"
 import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
@@ -72,7 +75,12 @@ function PostDetailPage() {
         <PostByline post={post} size="md" />
       </header>
 
-      <PostViewer key={post.updated_at ?? post.id} content={post.content} />
+      <RichTextViewer
+        key={post.updated_at ?? post.id}
+        content={post.content}
+        namespace="post-viewer"
+        testId="post-content"
+      />
     </article>
   )
 }

@@ -1,5 +1,3 @@
-import { CodeNode } from "@lexical/code"
-import { AutoLinkNode, LinkNode } from "@lexical/link"
 import {
   BOLD_ITALIC_STAR,
   BOLD_STAR,
@@ -18,46 +16,17 @@ import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
-import { HeadingNode, QuoteNode } from "@lexical/rich-text"
 import { $dfs } from "@lexical/utils"
 import { $getRoot, type EditorState } from "lexical"
-import { m } from "@/paraglide/messages"
+import { cn } from "@/lib/utils"
 import { FloatingToolbarPlugin } from "./FloatingToolbarPlugin"
-import { $isImageNode, ImageNode } from "./ImageNode"
+import { $isImageNode } from "./ImageNode"
 import { ImagesPlugin } from "./ImagesPlugin"
 import { LinkDialogPlugin } from "./LinkDialogPlugin"
-import { ToolbarPlugin } from "./ToolbarPlugin"
+import { RICH_TEXT_NODES } from "./nodes"
+import { type ImageUploadHandler, ToolbarPlugin } from "./ToolbarPlugin"
 import { editorTheme } from "./theme"
 import { isSafeUrl } from "./urls"
-
-export const EDITOR_NODES = [
-  HeadingNode,
-  QuoteNode,
-  CodeNode,
-  LinkNode,
-  AutoLinkNode,
-  ImageNode,
-]
-
-export const EMPTY_DOCUMENT = JSON.stringify({
-  root: {
-    children: [
-      {
-        children: [],
-        direction: null,
-        format: "",
-        indent: 0,
-        type: "paragraph",
-        version: 1,
-      },
-    ],
-    direction: null,
-    format: "",
-    indent: 0,
-    type: "root",
-    version: 1,
-  },
-})
 
 const MARKDOWN_TRANSFORMERS = [
   HEADING,
@@ -82,22 +51,36 @@ function $hasContent(): boolean {
   return false
 }
 
-export interface PostEditorChange {
+export interface RichTextChange {
   content: string
   isEmpty: boolean
 }
 
-export function PostEditor({
+export interface RichTextEditorProps {
+  initialContent?: string | null
+  onChange: (change: RichTextChange) => void
+  onImageUpload?: ImageUploadHandler
+  placeholder?: string
+  ariaLabel?: string
+  namespace?: string
+  className?: string
+  testId?: string
+}
+
+export function RichTextEditor({
   initialContent,
   onChange,
-}: {
-  initialContent?: string | null
-  onChange: (change: PostEditorChange) => void
-}) {
+  onImageUpload,
+  placeholder,
+  ariaLabel,
+  namespace = "rich-text-editor",
+  className,
+  testId = "rich-text-editor",
+}: RichTextEditorProps) {
   const initialConfig = {
-    namespace: "post-editor",
+    namespace,
     theme: editorTheme,
-    nodes: EDITOR_NODES,
+    nodes: RICH_TEXT_NODES,
     editorState: initialContent ?? undefined,
     onError: (error: Error) => {
       throw error
@@ -112,20 +95,25 @@ export function PostEditor({
 
   return (
     <LexicalComposer initialConfig={initialConfig}>
-      <ToolbarPlugin />
+      <ToolbarPlugin onImageUpload={onImageUpload} />
       <div className="relative min-h-[360px]">
         <RichTextPlugin
           contentEditable={
             <ContentEditable
-              data-testid="post-editor"
-              aria-label={m.posts_body_placeholder()}
-              className="post-content min-h-[360px] outline-none"
+              data-testid={testId}
+              aria-label={ariaLabel ?? placeholder}
+              className={cn(
+                "rich-text-content min-h-[360px] outline-none",
+                className,
+              )}
             />
           }
           placeholder={
-            <div className="post-content pointer-events-none absolute top-0 left-0 select-none text-muted-foreground/60">
-              {m.posts_body_placeholder()}
-            </div>
+            placeholder ? (
+              <div className="rich-text-content pointer-events-none absolute top-0 left-0 select-none text-muted-foreground/60">
+                {placeholder}
+              </div>
+            ) : null
           }
           ErrorBoundary={LexicalErrorBoundary}
         />

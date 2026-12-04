@@ -13,11 +13,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { categoryKeys, postKeys } from "@/features/posts/queries"
 import { deletePostFn } from "@/features/posts/server/posts.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
 import { handleError } from "@/utils"
-import { categoryKeys, postKeys } from "./queries"
 
 export function DeletePost({ id, title }: { id: string; title: string }) {
   const [open, setOpen] = useState(false)

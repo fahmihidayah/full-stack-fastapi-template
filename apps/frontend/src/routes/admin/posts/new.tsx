@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { PostComposer } from "@/components/Posts/PostComposer"
+import { PostComposer } from "@/features/posts/components/PostComposer"
 import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/admin/posts/new")({
