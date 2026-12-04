@@ -3,7 +3,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
-from app.core.deps import CurrentUser, SessionDep
+from app.core.deps import CurrentUser, LimitParam, SessionDep, SkipParam
 from app.core.schemas import Message
 from app.item.model import ItemCreate, ItemPublic, ItemsPublic, ItemUpdate
 from app.item.repository import ItemRepository
@@ -20,13 +20,13 @@ def get_item_service(session: SessionDep) -> ItemService:
 ItemServiceDep = Annotated[ItemService, Depends(get_item_service)]
 
 
-@router.get("/", response_model=ItemsPublic)
+@router.get("/")
 def read_items(
     service: ItemServiceDep,
     current_user: CurrentUser,
-    skip: int = 0,
-    limit: int = 100,
-) -> Any:
+    skip: SkipParam = 0,
+    limit: LimitParam = 100,
+) -> ItemsPublic:
     """Retrieve items."""
     return service.list_items(current_user=current_user, skip=skip, limit=limit)
 

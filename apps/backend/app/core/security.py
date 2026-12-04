@@ -17,18 +17,25 @@ password_hash = PasswordHash(
 )
 
 ALGORITHM = "HS256"
+TOKEN_TYPE_ACCESS = "access"
+TOKEN_TYPE_PASSWORD_RESET = "password_reset"
 
 
 def create_access_token(subject: str | Any, expires_delta: timedelta) -> str:
     """Create a signed JWT access token."""
     expire = datetime.now(UTC) + expires_delta
-    to_encode = {"exp": expire, "sub": str(subject)}
+    to_encode = {"exp": expire, "sub": str(subject), "type": TOKEN_TYPE_ACCESS}
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate a signed JWT access token."""
-    return jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
+    payload: dict[str, Any] = jwt.decode(
+        token, settings.SECRET_KEY, algorithms=[ALGORITHM]
+    )
+    if payload.get("type") != TOKEN_TYPE_ACCESS:
+        raise InvalidTokenError("Invalid token type")
+    return payload
 
 
 def create_password_reset_token(email: str) -> str:
@@ -37,7 +44,12 @@ def create_password_reset_token(email: str) -> str:
     now = datetime.now(UTC)
     expires = now + delta
     return jwt.encode(
-        {"exp": expires.timestamp(), "nbf": now, "sub": email},
+        {
+            "exp": expires.timestamp(),
+            "nbf": now,
+            "sub": email,
+            "type": TOKEN_TYPE_PASSWORD_RESET,
+        },
         settings.SECRET_KEY,
         algorithm=ALGORITHM,
     )
@@ -47,7 +59,10 @@ def verify_password_reset_token(token: str) -> str | None:
     """Verify a password recovery token and return the subject email, or None."""
     try:
         decoded_token = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
-        return str(decoded_token["sub"])
+        if decoded_token.get("type") != TOKEN_TYPE_PASSWORD_RESET:
+            return None
+        sub = decoded_token.get("sub")
+        return str(sub) if sub else None
     except InvalidTokenError:
         return None
 

@@ -1,4 +1,6 @@
 import uuid
+from collections.abc import Iterator
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -9,6 +11,8 @@ from app.core.config import settings
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
+
+_STREAM_CHUNK_SIZE = 64 * 1024
 
 
 class MediaStorageError(RuntimeError):
@@ -30,6 +34,12 @@ class StorageBackend(Protocol):
 
     def read(self, *, key: str) -> bytes:
         """Read file bytes for the given key."""
+        ...
+
+    def iter_chunks(
+        self, *, key: str, chunk_size: int = _STREAM_CHUNK_SIZE
+    ) -> Iterator[bytes]:
+        """Yield file bytes in chunks for streaming responses."""
         ...
 
     def delete(self, *, key: str) -> None:
@@ -79,6 +89,20 @@ class LocalStorageBackend:
         if not target.is_file():
             raise MediaFileNotFoundError(f"Media file not found: {key}")
         return target.read_bytes()
+
+    def iter_chunks(
+        self, *, key: str, chunk_size: int = _STREAM_CHUNK_SIZE
+    ) -> Iterator[bytes]:
+        target = self._resolve_path(key)
+        if not target.is_file():
+            raise MediaFileNotFoundError(f"Media file not found: {key}")
+
+        def _generator() -> Iterator[bytes]:
+            with target.open("rb") as fh:
+                while chunk := fh.read(chunk_size):
+                    yield chunk
+
+        return _generator()
 
     def delete(self, *, key: str) -> None:
         target = self._resolve_path(key)
@@ -143,6 +167,27 @@ class S3StorageBackend:
             raise MediaStorageError(f"Failed to read media file: {key}") from exc
         return response["Body"].read()
 
+    def iter_chunks(
+        self, *, key: str, chunk_size: int = _STREAM_CHUNK_SIZE
+    ) -> Iterator[bytes]:
+        try:
+            response = self.client.get_object(Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            error_code = exc.response.get("Error", {}).get("Code", "")
+            if error_code in ("NoSuchKey", "404", "NotFound"):
+                raise MediaFileNotFoundError(f"Media file not found: {key}") from exc
+            raise MediaStorageError(f"Failed to read media file: {key}") from exc
+        body = response["Body"]
+
+        def _generator() -> Iterator[bytes]:
+            try:
+                while chunk := body.read(chunk_size):
+                    yield chunk
+            finally:
+                body.close()
+
+        return _generator()
+
     def delete(self, *, key: str) -> None:
         self.client.delete_object(Bucket=self.bucket, Key=key)
 
@@ -167,14 +212,48 @@ class S3StorageBackend:
         )
 
 
+@lru_cache(maxsize=4)
+def _build_local_storage(
+    base_dir: str,
+    api_v1_str: str,
+    public_base_url: str | None,
+) -> LocalStorageBackend:
+    return LocalStorageBackend(
+        base_dir=base_dir,
+        api_v1_str=api_v1_str,
+        public_base_url=public_base_url,
+    )
+
+
+@lru_cache(maxsize=4)
+def _build_s3_storage(
+    bucket: str,
+    region: str,
+    endpoint_url: str | None,
+    access_key_id: str | None,
+    secret_access_key: str | None,
+    public_url: str | None,
+    presigned_url_expire_seconds: int,
+) -> S3StorageBackend:
+    return S3StorageBackend(
+        bucket=bucket,
+        region=region,
+        endpoint_url=endpoint_url,
+        access_key_id=access_key_id,
+        secret_access_key=secret_access_key,
+        public_url=public_url,
+        presigned_url_expire_seconds=presigned_url_expire_seconds,
+    )
+
+
 def get_storage_backend() -> StorageBackend:
-    """Instantiate the configured media storage backend from environment settings."""
+    """Return a cached media storage backend instance for the current settings."""
     if settings.MEDIA_STORAGE_BACKEND == "s3":
         if not settings.MEDIA_S3_BUCKET:
             raise MediaStorageError(
                 'MEDIA_S3_BUCKET must be set when MEDIA_STORAGE_BACKEND is "s3".'
             )
-        return S3StorageBackend(
+        return _build_s3_storage(
             bucket=settings.MEDIA_S3_BUCKET,
             region=settings.MEDIA_S3_REGION,
             endpoint_url=settings.MEDIA_S3_ENDPOINT_URL,
@@ -183,7 +262,7 @@ def get_storage_backend() -> StorageBackend:
             public_url=settings.MEDIA_S3_PUBLIC_URL,
             presigned_url_expire_seconds=settings.MEDIA_S3_PRESIGNED_URL_EXPIRE_SECONDS,
         )
-    return LocalStorageBackend(
+    return _build_local_storage(
         base_dir=settings.MEDIA_LOCAL_DIR,
         api_v1_str=settings.API_V1_STR,
         public_base_url=settings.MEDIA_LOCAL_BASE_URL,

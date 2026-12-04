@@ -1,4 +1,5 @@
 import warnings
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import (
@@ -11,11 +12,13 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+ROOT_ENV_FILE = Path(__file__).resolve().parents[4] / ".env"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        # Use top level .env file (two levels above ./apps/backend/)
-        env_file="../../.env",
+        # Use top level .env file regardless of current working directory
+        env_file=ROOT_ENV_FILE,
         env_ignore_empty=True,
         extra="ignore",
     )
@@ -24,7 +27,7 @@ class Settings(BaseSettings):
     # 60 minutes * 24 hours * 8 days = 8 days
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
     FRONTEND_HOST: str = "http://localhost:5173"
-    FASTAPI_ENV: Literal["development"] | None = None
+    FASTAPI_ENV: Literal["development", "staging", "production"] | None = None
 
     PROJECT_NAME: str
     SENTRY_DSN: HttpUrl | None = None

@@ -1,9 +1,8 @@
 import uuid
 from typing import Any
 
-from sqlmodel import Session, col, delete, func, select
+from sqlmodel import Session, col, func, select
 
-from app.item.model import Item
 from app.user.model import User, UserCreate, UserUpdate
 
 
@@ -44,6 +43,13 @@ class UserRepository:
         self.session.refresh(db_user)
         return db_user
 
+    def create_from_model(self, *, db_user: User) -> User:
+        """Persist a pre-constructed User model."""
+        self.session.add(db_user)
+        self.session.commit()
+        self.session.refresh(db_user)
+        return db_user
+
     def update(
         self,
         *,
@@ -71,9 +77,11 @@ class UserRepository:
         self.session.refresh(db_user)
         return db_user
 
-    def delete(self, *, db_user: User, delete_items: bool = False) -> None:
-        """Delete a user (and optionally their owned items first)."""
-        if delete_items:
-            self.session.exec(delete(Item).where(col(Item.owner_id) == db_user.id))
+    def delete(self, *, db_user: User) -> None:
+        """Delete a user (owned items and media rows cascade via DB foreign keys)."""
         self.session.delete(db_user)
         self.session.commit()
+
+    def rollback(self) -> None:
+        """Roll back the current session transaction."""
+        self.session.rollback()

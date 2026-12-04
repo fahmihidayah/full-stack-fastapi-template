@@ -1,11 +1,13 @@
 from pathlib import Path
 
 import sentry_sdk
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from starlette.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.core.exceptions import AppError
 from app.email.controller import router as email_router
 from app.item.controller import router as items_router
 from app.media.controller import router as media_router
@@ -16,7 +18,8 @@ FRONTEND_DIR = Path(__file__).parent / "frontend"
 
 def custom_generate_unique_id(route: APIRoute) -> str:
     """Generate stable OpenAPI operation IDs from router tag and endpoint name."""
-    return f"{route.tags[0]}-{route.name}"
+    tag = route.tags[0] if route.tags else "default"
+    return f"{tag}-{route.name}"
 
 
 if settings.SENTRY_DSN and settings.FASTAPI_ENV != "development":
@@ -27,6 +30,17 @@ app = FastAPI(
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     generate_unique_id_function=custom_generate_unique_id,
 )
+
+
+@app.exception_handler(AppError)
+def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
+    """Translate domain AppError exceptions into structured HTTP responses."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=exc.headers,
+    )
+
 
 app.add_middleware(
     CORSMiddleware,

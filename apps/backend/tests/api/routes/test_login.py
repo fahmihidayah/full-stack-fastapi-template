@@ -282,3 +282,24 @@ def test_recovery_password_html_content_forbidden(
         headers=normal_user_token_headers,
     )
     assert r.status_code == 403
+
+
+def test_password_reset_token_rejected_as_access_token(client: TestClient) -> None:
+    reset_token = create_password_reset_token(email=settings.FIRST_SUPERUSER)
+    r = client.post(
+        f"{settings.API_V1_STR}/login/test-token",
+        headers={"Authorization": f"Bearer {reset_token}"},
+    )
+    assert r.status_code == 401
+
+
+def test_access_token_rejected_as_password_reset_token(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    access_token = superuser_token_headers["Authorization"].removeprefix("Bearer ")
+    r = client.post(
+        f"{settings.API_V1_STR}/reset-password/",
+        json={"new_password": random_lower_string(), "token": access_token},
+    )
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Invalid token"

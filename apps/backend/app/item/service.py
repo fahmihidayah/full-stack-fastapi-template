@@ -1,7 +1,6 @@
 import uuid
 
-from fastapi import HTTPException
-
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.item.model import Item, ItemCreate, ItemPublic, ItemsPublic, ItemUpdate
 from app.item.repository import ItemRepository
 from app.user.model import User
@@ -17,9 +16,9 @@ class ItemService:
         """Fetch item and verify existence and ownership."""
         item = self.repo.get_by_id(item_id)
         if not item:
-            raise HTTPException(status_code=404, detail="Item not found")
+            raise NotFoundError("Item not found")
         if not current_user.is_superuser and item.owner_id != current_user.id:
-            raise HTTPException(status_code=403, detail="Not enough permissions")
+            raise ForbiddenError("Not enough permissions")
         return item
 
     def list_items(

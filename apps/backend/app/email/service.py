@@ -4,12 +4,18 @@ from pathlib import Path
 from typing import Any
 
 import emails
-from jinja2 import Template
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from app.core.config import settings
+from app.core.exceptions import ConfigurationError
 
 logger = logging.getLogger(__name__)
 EMAIL_TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "email-templates"
+
+_jinja_env = Environment(
+    loader=FileSystemLoader(EMAIL_TEMPLATES_DIR),
+    autoescape=select_autoescape(["html", "xml"]),
+)
 
 
 @dataclass
@@ -21,17 +27,15 @@ class EmailData:
 
 
 def render_email_template(*, template_name: str, context: dict[str, Any]) -> str:
-    """Render an HTML email template."""
-
-    template_str = (EMAIL_TEMPLATES_DIR / template_name).read_text()
-    template: Template = Template(template_str)
+    """Render an auto-escaped HTML email template."""
+    template = _jinja_env.get_template(template_name)
     return template.render(context)
 
 
 def send_email(*, email_to: str, subject: str = "", html_content: str = "") -> None:
     """Send an HTML email via SMTP."""
-    assert settings.emails_enabled, "no provided configuration for email variables"
-    assert settings.EMAILS_FROM_EMAIL
+    if not settings.emails_enabled or not settings.EMAILS_FROM_EMAIL:
+        raise ConfigurationError("No provided configuration for email variables")
     message = emails.message.Message(
         subject=subject,
         html=html_content,

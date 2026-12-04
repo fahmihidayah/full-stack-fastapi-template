@@ -5,12 +5,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlmodel import Session
 
 from app.core.config import settings
+from app.core.exceptions import BadRequestError
 from app.main import app
 from app.media.image import ImageConversionError
 from app.media.repository import MediaRepository
@@ -62,6 +62,28 @@ def test_upload_and_download_file(
     assert file_resp.status_code == 200
     assert file_resp.content == b"hello daycare"
     assert file_resp.headers["content-type"].startswith("text/plain")
+    assert file_resp.headers["x-content-type-options"] == "nosniff"
+    assert file_resp.headers["content-disposition"].startswith("inline;")
+
+
+def test_download_unsafe_mime_forces_attachment_and_nosniff(
+    client: TestClient,
+    superuser_token_headers: dict[str, str],
+    local_media_storage: LocalStorageBackend,
+) -> None:
+    _ = local_media_storage
+    upload_resp = client.post(
+        f"{settings.API_V1_STR}/media/",
+        headers=superuser_token_headers,
+        files={"file": ("payload.html", b"<script>alert(1)</script>", "text/html")},
+    )
+    assert upload_resp.status_code == 200
+    media_id = upload_resp.json()["id"]
+
+    file_resp = client.get(f"{settings.API_V1_STR}/media/{media_id}/file")
+    assert file_resp.status_code == 200
+    assert file_resp.headers["x-content-type-options"] == "nosniff"
+    assert file_resp.headers["content-disposition"].startswith("attachment;")
 
 
 def test_upload_image_with_convert_to_webp(
@@ -438,12 +460,12 @@ def test_upload_conversion_error_and_storage_rollback(
     superuser = UserRepository(db).get_by_email(settings.FIRST_SUPERUSER)
     assert superuser is not None
 
-    # ImageConversionError during upload returns 400
+    # ImageConversionError during upload raises BadRequestError (400)
     with patch(
         "app.media.service.convert_image_to_webp",
         side_effect=ImageConversionError("corrupt"),
     ):
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(BadRequestError) as exc_info:
             service.upload_media(
                 filename="bad.png",
                 content_type="image/png",

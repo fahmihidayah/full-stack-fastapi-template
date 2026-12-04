@@ -32,9 +32,16 @@ class MediaRepository:
             stmt = stmt.where(Media.owner_id == owner_id)
 
         if content_type_prefix:
-            pattern = f"{content_type_prefix}%"
-            count_stmt = count_stmt.where(col(Media.content_type).like(pattern))
-            stmt = stmt.where(col(Media.content_type).like(pattern))
+            escaped = (
+                content_type_prefix.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            pattern = f"{escaped}%"
+            count_stmt = count_stmt.where(
+                col(Media.content_type).like(pattern, escape="\\")
+            )
+            stmt = stmt.where(col(Media.content_type).like(pattern, escape="\\"))
 
         count = self.session.exec(count_stmt).one()
         items = list(
@@ -65,6 +72,14 @@ class MediaRepository:
         self.session.commit()
         self.session.refresh(db_media)
         return db_media
+
+    def list_storage_keys_by_owner(self, owner_id: uuid.UUID) -> list[str]:
+        """Return all storage keys owned by a given user."""
+        return list(
+            self.session.exec(
+                select(Media.storage_key).where(Media.owner_id == owner_id)
+            ).all()
+        )
 
     def delete(self, *, db_media: Media) -> None:
         """Delete a media record."""

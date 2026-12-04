@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Query
 from fastapi.security import OAuth2PasswordBearer
 from jwt.exceptions import InvalidTokenError
 from pydantic import ValidationError
@@ -9,6 +9,12 @@ from sqlmodel import Session
 from app.core import security
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.exceptions import (
+    BadRequestError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+)
 from app.user.model import TokenPayload, User
 
 reusable_oauth2 = OAuth2PasswordBearer(
@@ -17,6 +23,8 @@ reusable_oauth2 = OAuth2PasswordBearer(
 
 SessionDep = Annotated[Session, Depends(get_db)]
 TokenDep = Annotated[str, Depends(reusable_oauth2)]
+SkipParam = Annotated[int, Query(ge=0)]
+LimitParam = Annotated[int, Query(ge=1, le=100)]
 
 
 def get_current_user(session: SessionDep, token: TokenDep) -> User:
@@ -25,15 +33,12 @@ def get_current_user(session: SessionDep, token: TokenDep) -> User:
         payload = security.decode_access_token(token)
         token_data = TokenPayload(**payload)
     except InvalidTokenError, ValidationError:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Could not validate credentials",
-        )
+        raise UnauthorizedError("Could not validate credentials")
     user = session.get(User, token_data.sub)
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise NotFoundError("User not found")
     if not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user")
+        raise BadRequestError("Inactive user")
     return user
 
 
@@ -43,7 +48,5 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 def get_current_active_superuser(current_user: CurrentUser) -> User:
     """Ensure the authenticated user is a superuser."""
     if not current_user.is_superuser:
-        raise HTTPException(
-            status_code=403, detail="The user doesn't have enough privileges"
-        )
+        raise ForbiddenError("The user doesn't have enough privileges")
     return current_user

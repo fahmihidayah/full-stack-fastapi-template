@@ -38,9 +38,19 @@ def _make_image_bytes(
 class _FakeS3Body:
     def __init__(self, data: bytes) -> None:
         self._data = data
+        self._offset = 0
 
-    def read(self) -> bytes:
-        return self._data
+    def read(self, amt: int | None = None) -> bytes:
+        if amt is None:
+            chunk = self._data[self._offset :]
+            self._offset = len(self._data)
+            return chunk
+        chunk = self._data[self._offset : self._offset + amt]
+        self._offset += len(chunk)
+        return chunk
+
+    def close(self) -> None:
+        return None
 
 
 class _FakeS3Client:
@@ -219,6 +229,8 @@ def test_storage_backend_selection_and_s3_validation(
     s3_backend = get_storage_backend()
     assert isinstance(s3_backend, S3StorageBackend)
     assert s3_backend.bucket == "test-bucket"
+    # Cached instance is reused for identical settings
+    assert get_storage_backend() is s3_backend
 
     with pytest.raises(ValueError, match="MEDIA_S3_BUCKET"):
         Settings(

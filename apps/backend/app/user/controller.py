@@ -1,12 +1,21 @@
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import HTMLResponse
 from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import EmailStr
 
-from app.core.deps import CurrentUser, SessionDep, get_current_active_superuser
+from app.core.deps import (
+    CurrentUser,
+    LimitParam,
+    SessionDep,
+    SkipParam,
+    get_current_active_superuser,
+)
 from app.core.schemas import Message
+from app.media.repository import MediaRepository
+from app.media.storage import StorageBackend, get_storage_backend
 from app.user.model import (
     NewPassword,
     PrivateUserCreate,
@@ -27,9 +36,16 @@ auth_router = APIRouter(tags=["login"])
 private_router = APIRouter(prefix="/private", tags=["private"])
 
 
-def get_user_service(session: SessionDep) -> UserService:
-    """Build UserService with its repository dependency."""
-    return UserService(repo=UserRepository(session))
+def get_user_service(
+    session: SessionDep,
+    storage: Annotated[StorageBackend, Depends(get_storage_backend)],
+) -> UserService:
+    """Build UserService with its repository and media cleanup dependencies."""
+    return UserService(
+        repo=UserRepository(session),
+        media_repo=MediaRepository(session),
+        storage=storage,
+    )
 
 
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
@@ -56,9 +72,13 @@ def test_token(current_user: CurrentUser) -> Any:
 
 
 @auth_router.post("/password-recovery/{email}")
-def recover_password(email: str, service: UserServiceDep) -> Message:
+def recover_password(
+    email: EmailStr,
+    service: UserServiceDep,
+    background_tasks: BackgroundTasks,
+) -> Message:
     """Password Recovery."""
-    service.recover_password(email=email)
+    service.recover_password(email=email, background_tasks=background_tasks)
     return Message(
         message="If that email is registered, we sent a password recovery link"
     )
@@ -76,7 +96,9 @@ def reset_password(service: UserServiceDep, body: NewPassword) -> Message:
     dependencies=[Depends(get_current_active_superuser)],
     response_class=HTMLResponse,
 )
-def recover_password_html_content(email: str, service: UserServiceDep) -> Any:
+def recover_password_html_content(
+    email: EmailStr, service: UserServiceDep
+) -> HTMLResponse:
     """HTML Content for Password Recovery."""
     email_data = service.get_password_recovery_html(email=email)
     return HTMLResponse(
@@ -90,9 +112,12 @@ def recover_password_html_content(email: str, service: UserServiceDep) -> Any:
 @users_router.get(
     "/",
     dependencies=[Depends(get_current_active_superuser)],
-    response_model=UsersPublic,
 )
-def read_users(service: UserServiceDep, skip: int = 0, limit: int = 100) -> Any:
+def read_users(
+    service: UserServiceDep,
+    skip: SkipParam = 0,
+    limit: LimitParam = 100,
+) -> UsersPublic:
     """Retrieve users."""
     return service.list_users(skip=skip, limit=limit)
 
@@ -102,9 +127,14 @@ def read_users(service: UserServiceDep, skip: int = 0, limit: int = 100) -> Any:
     dependencies=[Depends(get_current_active_superuser)],
     response_model=UserPublic,
 )
-def create_user(*, service: UserServiceDep, user_in: UserCreate) -> Any:
+def create_user(
+    *,
+    service: UserServiceDep,
+    user_in: UserCreate,
+    background_tasks: BackgroundTasks,
+) -> Any:
     """Create new user."""
-    return service.create_user(user_in=user_in)
+    return service.create_user(user_in=user_in, background_tasks=background_tasks)
 
 
 @users_router.patch("/me", response_model=UserPublic)
@@ -115,10 +145,10 @@ def update_user_me(
     return service.update_user_me(current_user=current_user, user_in=user_in)
 
 
-@users_router.patch("/me/password", response_model=Message)
+@users_router.patch("/me/password")
 def update_password_me(
     *, service: UserServiceDep, body: UpdatePassword, current_user: CurrentUser
-) -> Any:
+) -> Message:
     """Update own password."""
     service.update_password_me(current_user=current_user, body=body)
     return Message(message="Password updated successfully")
@@ -130,8 +160,8 @@ def read_user_me(current_user: CurrentUser) -> Any:
     return current_user
 
 
-@users_router.delete("/me", response_model=Message)
-def delete_user_me(service: UserServiceDep, current_user: CurrentUser) -> Any:
+@users_router.delete("/me")
+def delete_user_me(service: UserServiceDep, current_user: CurrentUser) -> Message:
     """Delete own user."""
     service.delete_user_me(current_user=current_user)
     return Message(message="User deleted successfully")

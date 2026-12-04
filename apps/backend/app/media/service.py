@@ -1,12 +1,17 @@
 import mimetypes
 import re
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import HTTPException, status
-
 from app.core.config import settings
+from app.core.exceptions import (
+    BadRequestError,
+    ForbiddenError,
+    NotFoundError,
+    PayloadTooLargeError,
+)
 from app.media.image import (
     ImageConversionError,
     convert_image_to_webp,
@@ -58,9 +63,7 @@ class MediaService:
     def _get_media_or_404(self, *, media_id: uuid.UUID) -> Media:
         media = self.repo.get_by_id(media_id)
         if not media:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="Media not found"
-            )
+            raise NotFoundError("Media not found")
         return media
 
     def _get_authorized_media(
@@ -68,9 +71,7 @@ class MediaService:
     ) -> Media:
         media = self._get_media_or_404(media_id=media_id)
         if not current_user.is_superuser and media.owner_id != current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions"
-            )
+            raise ForbiddenError("Not enough permissions")
         return media
 
     def list_media(
@@ -103,11 +104,19 @@ class MediaService:
         try:
             data = self.storage.read(key=media.storage_key)
         except MediaFileNotFoundError:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Stored media file not found",
-            )
+            raise NotFoundError("Stored media file not found")
         return media, data
+
+    def stream_media_content(
+        self, *, media_id: uuid.UUID
+    ) -> tuple[Media, Iterator[bytes]]:
+        """Stream raw bytes of a media record from storage."""
+        media = self._get_media_or_404(media_id=media_id)
+        try:
+            chunks = self.storage.iter_chunks(key=media.storage_key)
+        except MediaFileNotFoundError:
+            raise NotFoundError("Stored media file not found")
+        return media, chunks
 
     def upload_media(
         self,
@@ -123,16 +132,12 @@ class MediaService:
     ) -> MediaPublic:
         """Store an uploaded file (optionally converting images to WebP) and save metadata."""
         if not data:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Uploaded file is empty",
-            )
+            raise BadRequestError("Uploaded file is empty")
 
         max_bytes = settings.MEDIA_MAX_FILE_SIZE_MB * 1024 * 1024
         if len(data) > max_bytes:
-            raise HTTPException(
-                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-                detail=f"File exceeds maximum size of {settings.MEDIA_MAX_FILE_SIZE_MB} MB",
+            raise PayloadTooLargeError(
+                f"File exceeds maximum size of {settings.MEDIA_MAX_FILE_SIZE_MB} MB"
             )
 
         original_filename = _sanitize_filename(filename)
@@ -155,9 +160,8 @@ class MediaService:
         if should_convert:
             if dimensions is None:
                 if convert_to_webp is True:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Only valid image files can be converted to WebP",
+                    raise BadRequestError(
+                        "Only valid image files can be converted to WebP"
                     )
             else:
                 quality = (
@@ -170,10 +174,7 @@ class MediaService:
                         data, quality=quality, lossless=lossless
                     )
                 except ImageConversionError as exc:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail=str(exc),
-                    )
+                    raise BadRequestError(str(exc))
                 file_bytes = converted.data
                 width = converted.width
                 height = converted.height
@@ -219,10 +220,7 @@ class MediaService:
         try:
             raw_bytes = self.storage.read(key=media.storage_key)
         except MediaFileNotFoundError:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Stored media file not found",
-            )
+            raise NotFoundError("Stored media file not found")
 
         resolved_quality = settings.MEDIA_WEBP_QUALITY if quality is None else quality
         try:
@@ -230,10 +228,7 @@ class MediaService:
                 raw_bytes, quality=resolved_quality, lossless=lossless
             )
         except ImageConversionError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(exc),
-            )
+            raise BadRequestError(str(exc))
 
         new_filename = _with_webp_extension(media.filename)
         new_key = _build_storage_key(new_filename, converted.content_type)

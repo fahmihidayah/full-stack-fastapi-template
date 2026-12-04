@@ -93,7 +93,7 @@ class Token(SQLModel):
 class TokenPayload(SQLModel):
     """Decoded JWT token payload."""
 
-    sub: str | None = None
+    sub: uuid.UUID
 
 
 class NewPassword(SQLModel):
