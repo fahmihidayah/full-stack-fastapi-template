@@ -4,11 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, delete
 
+from app.category.model import Category
 from app.core.config import settings
 from app.core.db import engine, init_db
 from app.item.model import Item
 from app.main import app
 from app.media.model import Media
+from app.post.model import Post
 from app.user.model import User
 from tests.utils.user import authentication_token_from_email
 from tests.utils.utils import get_superuser_token_headers
@@ -19,6 +21,10 @@ def db() -> Generator[Session]:
     with Session(engine) as session:
         init_db(session)
         yield session
+        statement = delete(Post)
+        session.exec(statement)
+        statement = delete(Category)
+        session.exec(statement)
         statement = delete(Media)
         session.exec(statement)
         statement = delete(Item)

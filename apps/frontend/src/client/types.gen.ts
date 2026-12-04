@@ -35,6 +35,118 @@ export type Body_login_login_access_token = {
 };
 
 /**
+ * Body_media-upload_media
+ */
+export type Body_media_upload_media = {
+    /**
+     * File
+     *
+     * File or image to upload
+     */
+    file: Blob | File;
+    /**
+     * Alt Text
+     */
+    alt_text?: string | null;
+    /**
+     * Convert To Webp
+     */
+    convert_to_webp?: boolean | null;
+    /**
+     * Webp Quality
+     */
+    webp_quality?: number | null;
+    /**
+     * Lossless
+     */
+    lossless?: boolean;
+};
+
+/**
+ * CategoriesPublic
+ *
+ * Paginated list of public categories.
+ */
+export type CategoriesPublic = {
+    /**
+     * Data
+     */
+    data: Array<CategoryPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * CategoryCreate
+ *
+ * Schema for creating a category.
+ */
+export type CategoryCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slug
+     */
+    slug?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+};
+
+/**
+ * CategoryPublic
+ *
+ * Public category representation.
+ */
+export type CategoryPublic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slug
+     */
+    slug: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * CategoryUpdate
+ *
+ * Schema for updating a category.
+ */
+export type CategoryUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Slug
+     */
+    slug?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+};
+
+/**
  * HTTPValidationError
  */
 export type HTTPValidationError = {
@@ -46,6 +158,8 @@ export type HTTPValidationError = {
 
 /**
  * ItemCreate
+ *
+ * Schema for creating a new item.
  */
 export type ItemCreate = {
     /**
@@ -60,6 +174,8 @@ export type ItemCreate = {
 
 /**
  * ItemPublic
+ *
+ * Public item representation.
  */
 export type ItemPublic = {
     /**
@@ -86,6 +202,8 @@ export type ItemPublic = {
 
 /**
  * ItemUpdate
+ *
+ * Schema for updating an item.
  */
 export type ItemUpdate = {
     /**
@@ -100,6 +218,8 @@ export type ItemUpdate = {
 
 /**
  * ItemsPublic
+ *
+ * Paginated list of public items.
  */
 export type ItemsPublic = {
     /**
@@ -113,7 +233,117 @@ export type ItemsPublic = {
 };
 
 /**
+ * MediaConvertWebpRequest
+ *
+ * Options for converting an existing media image to WebP.
+ */
+export type MediaConvertWebpRequest = {
+    /**
+     * Quality
+     */
+    quality?: number | null;
+    /**
+     * Lossless
+     */
+    lossless?: boolean;
+};
+
+/**
+ * MediaListPublic
+ *
+ * Paginated list of public media records.
+ */
+export type MediaListPublic = {
+    /**
+     * Data
+     */
+    data: Array<MediaPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * MediaPublic
+ *
+ * Public media representation.
+ */
+export type MediaPublic = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Original Filename
+     */
+    original_filename: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Size
+     */
+    size: number;
+    /**
+     * Storage Backend
+     */
+    storage_backend: string;
+    /**
+     * Storage Key
+     */
+    storage_key: string;
+    /**
+     * Width
+     */
+    width?: number | null;
+    /**
+     * Height
+     */
+    height?: number | null;
+    /**
+     * Alt Text
+     */
+    alt_text?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Owner Id
+     */
+    owner_id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Url
+     */
+    url?: string | null;
+};
+
+/**
+ * MediaUpdate
+ *
+ * Schema for updating media metadata.
+ */
+export type MediaUpdate = {
+    /**
+     * Filename
+     */
+    filename?: string | null;
+    /**
+     * Alt Text
+     */
+    alt_text?: string | null;
+};
+
+/**
  * Message
+ *
+ * Generic message response schema.
  */
 export type Message = {
     /**
@@ -124,6 +354,8 @@ export type Message = {
 
 /**
  * NewPassword
+ *
+ * Password reset request payload.
  */
 export type NewPassword = {
     /**
@@ -137,7 +369,208 @@ export type NewPassword = {
 };
 
 /**
+ * PostAuthor
+ *
+ * Compact author representation embedded in post responses.
+ */
+export type PostAuthor = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * PostCategory
+ *
+ * Compact category representation embedded in post responses.
+ */
+export type PostCategory = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Slug
+     */
+    slug: string;
+};
+
+/**
+ * PostCreate
+ *
+ * Schema for creating a new post.
+ */
+export type PostCreate = {
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Content
+     */
+    content: string;
+    status?: PostStatus;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+};
+
+/**
+ * PostPublic
+ *
+ * Full post representation including serialized Lexical content.
+ */
+export type PostPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Excerpt
+     */
+    excerpt?: string | null;
+    /**
+     * Reading Time
+     */
+    reading_time: number;
+    status: PostStatus;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+    /**
+     * Author Id
+     */
+    author_id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Updated At
+     */
+    updated_at?: string | null;
+    /**
+     * Published At
+     */
+    published_at?: string | null;
+    author: PostAuthor;
+    category?: PostCategory | null;
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
+ * PostStatus
+ *
+ * Publication status of a post.
+ */
+export type PostStatus = 'draft' | 'published';
+
+/**
+ * PostSummary
+ *
+ * Feed-friendly post representation without full Lexical content.
+ */
+export type PostSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Excerpt
+     */
+    excerpt?: string | null;
+    /**
+     * Reading Time
+     */
+    reading_time: number;
+    status: PostStatus;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+    /**
+     * Author Id
+     */
+    author_id: string;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Updated At
+     */
+    updated_at?: string | null;
+    /**
+     * Published At
+     */
+    published_at?: string | null;
+    author: PostAuthor;
+    category?: PostCategory | null;
+};
+
+/**
+ * PostUpdate
+ *
+ * Schema for updating an existing post.
+ */
+export type PostUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Content
+     */
+    content?: string | null;
+    status?: PostStatus | null;
+    /**
+     * Category Id
+     */
+    category_id?: string | null;
+};
+
+/**
+ * PostsPublic
+ *
+ * Paginated list of post summaries.
+ */
+export type PostsPublic = {
+    /**
+     * Data
+     */
+    data: Array<PostSummary>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * PrivateUserCreate
+ *
+ * Schema for development-only private user creation.
  */
 export type PrivateUserCreate = {
     /**
@@ -160,6 +593,8 @@ export type PrivateUserCreate = {
 
 /**
  * Token
+ *
+ * JWT access token response.
  */
 export type Token = {
     /**
@@ -174,6 +609,8 @@ export type Token = {
 
 /**
  * UpdatePassword
+ *
+ * Schema for updating own password.
  */
 export type UpdatePassword = {
     /**
@@ -188,6 +625,8 @@ export type UpdatePassword = {
 
 /**
  * UserCreate
+ *
+ * Schema for creating a user.
  */
 export type UserCreate = {
     /**
@@ -214,6 +653,8 @@ export type UserCreate = {
 
 /**
  * UserPublic
+ *
+ * Public user representation.
  */
 export type UserPublic = {
     /**
@@ -244,6 +685,8 @@ export type UserPublic = {
 
 /**
  * UserRegister
+ *
+ * Schema for public self-registration.
  */
 export type UserRegister = {
     /**
@@ -262,6 +705,8 @@ export type UserRegister = {
 
 /**
  * UserUpdate
+ *
+ * Schema for updating a user (admin).
  */
 export type UserUpdate = {
     /**
@@ -288,6 +733,8 @@ export type UserUpdate = {
 
 /**
  * UserUpdateMe
+ *
+ * Schema for updating own profile.
  */
 export type UserUpdateMe = {
     /**
@@ -302,6 +749,8 @@ export type UserUpdateMe = {
 
 /**
  * UsersPublic
+ *
+ * Paginated list of public users.
  */
 export type UsersPublic = {
     /**
@@ -921,27 +1370,557 @@ export type itemsUpdateItemResponses = {
 
 export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
 
-export type privateCreateUserData = {
-    body: PrivateUserCreate;
+export type mediaReadMediaListData = {
+    body?: never;
     path?: never;
-    query?: never;
-    url: '/api/v1/private/users/';
+    query?: {
+        /**
+         * Content Type Prefix
+         *
+         * Filter by MIME prefix, e.g. 'image/'
+         */
+        content_type_prefix?: string | null;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/media/';
 };
 
-export type privateCreateUserErrors = {
+export type mediaReadMediaListErrors = {
     /**
      * Validation Error
      */
     422: HTTPValidationError;
 };
 
-export type privateCreateUserError = privateCreateUserErrors[keyof privateCreateUserErrors];
+export type mediaReadMediaListError = mediaReadMediaListErrors[keyof mediaReadMediaListErrors];
 
-export type privateCreateUserResponses = {
+export type mediaReadMediaListResponses = {
+    /**
+     * Successful Response
+     */
+    200: MediaListPublic;
+};
+
+export type mediaReadMediaListResponse = mediaReadMediaListResponses[keyof mediaReadMediaListResponses];
+
+export type mediaUploadMediaData = {
+    body: Body_media_upload_media;
+    path?: never;
+    query?: never;
+    url: '/api/v1/media/';
+};
+
+export type mediaUploadMediaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type mediaUploadMediaError = mediaUploadMediaErrors[keyof mediaUploadMediaErrors];
+
+export type mediaUploadMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: MediaPublic;
+};
+
+export type mediaUploadMediaResponse = mediaUploadMediaResponses[keyof mediaUploadMediaResponses];
+
+export type mediaDeleteMediaData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}';
+};
+
+export type mediaDeleteMediaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type mediaDeleteMediaError = mediaDeleteMediaErrors[keyof mediaDeleteMediaErrors];
+
+export type mediaDeleteMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type mediaDeleteMediaResponse = mediaDeleteMediaResponses[keyof mediaDeleteMediaResponses];
+
+export type mediaReadMediaData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}';
+};
+
+export type mediaReadMediaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type mediaReadMediaError = mediaReadMediaErrors[keyof mediaReadMediaErrors];
+
+export type mediaReadMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: MediaPublic;
+};
+
+export type mediaReadMediaResponse = mediaReadMediaResponses[keyof mediaReadMediaResponses];
+
+export type mediaUpdateMediaData = {
+    body: MediaUpdate;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}';
+};
+
+export type mediaUpdateMediaErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type mediaUpdateMediaError = mediaUpdateMediaErrors[keyof mediaUpdateMediaErrors];
+
+export type mediaUpdateMediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: MediaPublic;
+};
+
+export type mediaUpdateMediaResponse = mediaUpdateMediaResponses[keyof mediaUpdateMediaResponses];
+
+export type mediaDownloadMediaFileData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}/file';
+};
+
+export type mediaDownloadMediaFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type mediaDownloadMediaFileError = mediaDownloadMediaFileErrors[keyof mediaDownloadMediaFileErrors];
+
+export type mediaDownloadMediaFileResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type mediaConvertMediaToWebpData = {
+    /**
+     * Body
+     */
+    body?: MediaConvertWebpRequest | null;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}/convert-webp';
+};
+
+export type mediaConvertMediaToWebpErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type mediaConvertMediaToWebpError = mediaConvertMediaToWebpErrors[keyof mediaConvertMediaToWebpErrors];
+
+export type mediaConvertMediaToWebpResponses = {
+    /**
+     * Successful Response
+     */
+    200: MediaPublic;
+};
+
+export type mediaConvertMediaToWebpResponse = mediaConvertMediaToWebpResponses[keyof mediaConvertMediaToWebpResponses];
+
+export type categoriesReadCategoriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/categories/';
+};
+
+export type categoriesReadCategoriesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesReadCategoriesError = categoriesReadCategoriesErrors[keyof categoriesReadCategoriesErrors];
+
+export type categoriesReadCategoriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoriesPublic;
+};
+
+export type categoriesReadCategoriesResponse = categoriesReadCategoriesResponses[keyof categoriesReadCategoriesResponses];
+
+export type categoriesCreateCategoryData = {
+    body: CategoryCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/categories/';
+};
+
+export type categoriesCreateCategoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesCreateCategoryError = categoriesCreateCategoryErrors[keyof categoriesCreateCategoryErrors];
+
+export type categoriesCreateCategoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryPublic;
+};
+
+export type categoriesCreateCategoryResponse = categoriesCreateCategoryResponses[keyof categoriesCreateCategoryResponses];
+
+export type categoriesDeleteCategoryData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type categoriesDeleteCategoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesDeleteCategoryError = categoriesDeleteCategoryErrors[keyof categoriesDeleteCategoryErrors];
+
+export type categoriesDeleteCategoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type categoriesDeleteCategoryResponse = categoriesDeleteCategoryResponses[keyof categoriesDeleteCategoryResponses];
+
+export type categoriesReadCategoryData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type categoriesReadCategoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesReadCategoryError = categoriesReadCategoryErrors[keyof categoriesReadCategoryErrors];
+
+export type categoriesReadCategoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryPublic;
+};
+
+export type categoriesReadCategoryResponse = categoriesReadCategoryResponses[keyof categoriesReadCategoryResponses];
+
+export type categoriesUpdateCategoryData = {
+    body: CategoryUpdate;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type categoriesUpdateCategoryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type categoriesUpdateCategoryError = categoriesUpdateCategoryErrors[keyof categoriesUpdateCategoryErrors];
+
+export type categoriesUpdateCategoryResponses = {
+    /**
+     * Successful Response
+     */
+    200: CategoryPublic;
+};
+
+export type categoriesUpdateCategoryResponse = categoriesUpdateCategoryResponses[keyof categoriesUpdateCategoryResponses];
+
+export type postsReadPostsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Category Id
+         */
+        category_id?: string | null;
+        /**
+         * Status
+         */
+        status?: PostStatus | null;
+        /**
+         * Author Id
+         */
+        author_id?: string | null;
+        /**
+         * Q
+         */
+        q?: string | null;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/posts/';
+};
+
+export type postsReadPostsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type postsReadPostsError = postsReadPostsErrors[keyof postsReadPostsErrors];
+
+export type postsReadPostsResponses = {
+    /**
+     * Successful Response
+     */
+    200: PostsPublic;
+};
+
+export type postsReadPostsResponse = postsReadPostsResponses[keyof postsReadPostsResponses];
+
+export type postsCreatePostData = {
+    body: PostCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/posts/';
+};
+
+export type postsCreatePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type postsCreatePostError = postsCreatePostErrors[keyof postsCreatePostErrors];
+
+export type postsCreatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PostPublic;
+};
+
+export type postsCreatePostResponse = postsCreatePostResponses[keyof postsCreatePostResponses];
+
+export type postsDeletePostData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/posts/{id}';
+};
+
+export type postsDeletePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type postsDeletePostError = postsDeletePostErrors[keyof postsDeletePostErrors];
+
+export type postsDeletePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type postsDeletePostResponse = postsDeletePostResponses[keyof postsDeletePostResponses];
+
+export type postsReadPostData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/posts/{id}';
+};
+
+export type postsReadPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type postsReadPostError = postsReadPostErrors[keyof postsReadPostErrors];
+
+export type postsReadPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PostPublic;
+};
+
+export type postsReadPostResponse = postsReadPostResponses[keyof postsReadPostResponses];
+
+export type postsUpdatePostData = {
+    body: PostUpdate;
+    path: {
+        /**
+         * Id
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/posts/{id}';
+};
+
+export type postsUpdatePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type postsUpdatePostError = postsUpdatePostErrors[keyof postsUpdatePostErrors];
+
+export type postsUpdatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: PostPublic;
+};
+
+export type postsUpdatePostResponse = postsUpdatePostResponses[keyof postsUpdatePostResponses];
+
+export type privateCreatePrivateUserData = {
+    body: PrivateUserCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/private/users/';
+};
+
+export type privateCreatePrivateUserErrors = {
+    /**
+     * Validation Error
+     */
+    422: HTTPValidationError;
+};
+
+export type privateCreatePrivateUserError = privateCreatePrivateUserErrors[keyof privateCreatePrivateUserErrors];
+
+export type privateCreatePrivateUserResponses = {
     /**
      * Successful Response
      */
     200: UserPublic;
 };
 
-export type privateCreateUserResponse = privateCreateUserResponses[keyof privateCreateUserResponses];
+export type privateCreatePrivateUserResponse = privateCreatePrivateUserResponses[keyof privateCreatePrivateUserResponses];

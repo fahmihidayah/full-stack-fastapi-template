@@ -1,4 +1,4 @@
-import { Briefcase, Home, Users } from "lucide-react"
+import { Briefcase, Home, Newspaper, Users } from "lucide-react"
 
 import { SidebarAppearance } from "@/components/Common/Appearance"
 import { SidebarLanguageSwitcher } from "@/components/Common/LanguageSwitcher"
@@ -20,6 +20,7 @@ export function AppSidebar() {
   const baseItems: Item[] = [
     { icon: Home, title: m.nav_dashboard(), path: "/" },
     { icon: Briefcase, title: m.nav_items(), path: "/items" },
+    { icon: Newspaper, title: m.nav_posts(), path: "/posts" },
   ]
 
   const items = currentUser?.is_superuser

@@ -18,6 +18,10 @@ import { Route as LayoutIndexRouteImport } from './routes/_layout/index'
 import { Route as LayoutAdminRouteImport } from './routes/_layout/admin'
 import { Route as LayoutItemsRouteImport } from './routes/_layout/items'
 import { Route as LayoutSettingsRouteImport } from './routes/_layout/settings'
+import { Route as LayoutPostsIndexRouteImport } from './routes/_layout/posts/index'
+import { Route as LayoutPostsNewRouteImport } from './routes/_layout/posts/new'
+import { Route as LayoutPostsPostIdIndexRouteImport } from './routes/_layout/posts/$postId/index'
+import { Route as LayoutPostsPostIdEditRouteImport } from './routes/_layout/posts/$postId/edit'
 
 const LayoutRoute = LayoutRouteImport.update({
   id: '/_layout',
@@ -63,6 +67,26 @@ const LayoutSettingsRoute = LayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LayoutRoute,
 } as any)
+const LayoutPostsIndexRoute = LayoutPostsIndexRouteImport.update({
+  id: '/posts/',
+  path: '/posts/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutPostsNewRoute = LayoutPostsNewRouteImport.update({
+  id: '/posts/new',
+  path: '/posts/new',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutPostsPostIdIndexRoute = LayoutPostsPostIdIndexRouteImport.update({
+  id: '/posts/$postId/',
+  path: '/posts/$postId/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutPostsPostIdEditRoute = LayoutPostsPostIdEditRouteImport.update({
+  id: '/posts/$postId/edit',
+  path: '/posts/$postId/edit',
+  getParentRoute: () => LayoutRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof LayoutIndexRoute
@@ -73,6 +97,10 @@ export interface FileRoutesByFullPath {
   '/admin': typeof LayoutAdminRoute
   '/items': typeof LayoutItemsRoute
   '/settings': typeof LayoutSettingsRoute
+  '/posts/new': typeof LayoutPostsNewRoute
+  '/posts/': typeof LayoutPostsIndexRoute
+  '/posts/$postId/edit': typeof LayoutPostsPostIdEditRoute
+  '/posts/$postId/': typeof LayoutPostsPostIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -83,6 +111,10 @@ export interface FileRoutesByTo {
   '/items': typeof LayoutItemsRoute
   '/settings': typeof LayoutSettingsRoute
   '/': typeof LayoutIndexRoute
+  '/posts/new': typeof LayoutPostsNewRoute
+  '/posts': typeof LayoutPostsIndexRoute
+  '/posts/$postId/edit': typeof LayoutPostsPostIdEditRoute
+  '/posts/$postId': typeof LayoutPostsPostIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -95,6 +127,10 @@ export interface FileRoutesById {
   '/_layout/items': typeof LayoutItemsRoute
   '/_layout/settings': typeof LayoutSettingsRoute
   '/_layout/': typeof LayoutIndexRoute
+  '/_layout/posts/new': typeof LayoutPostsNewRoute
+  '/_layout/posts/': typeof LayoutPostsIndexRoute
+  '/_layout/posts/$postId/edit': typeof LayoutPostsPostIdEditRoute
+  '/_layout/posts/$postId/': typeof LayoutPostsPostIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -107,6 +143,10 @@ export interface FileRouteTypes {
     | '/admin'
     | '/items'
     | '/settings'
+    | '/posts/new'
+    | '/posts/'
+    | '/posts/$postId/edit'
+    | '/posts/$postId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -117,6 +157,10 @@ export interface FileRouteTypes {
     | '/items'
     | '/settings'
     | '/'
+    | '/posts/new'
+    | '/posts'
+    | '/posts/$postId/edit'
+    | '/posts/$postId'
   id:
     | '__root__'
     | '/_layout'
@@ -128,6 +172,10 @@ export interface FileRouteTypes {
     | '/_layout/items'
     | '/_layout/settings'
     | '/_layout/'
+    | '/_layout/posts/new'
+    | '/_layout/posts/'
+    | '/_layout/posts/$postId/edit'
+    | '/_layout/posts/$postId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -203,6 +251,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutSettingsRouteImport
       parentRoute: typeof LayoutRoute
     }
+    '/_layout/posts/': {
+      id: '/_layout/posts/'
+      path: '/posts'
+      fullPath: '/posts/'
+      preLoaderRoute: typeof LayoutPostsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/posts/new': {
+      id: '/_layout/posts/new'
+      path: '/posts/new'
+      fullPath: '/posts/new'
+      preLoaderRoute: typeof LayoutPostsNewRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/posts/$postId/': {
+      id: '/_layout/posts/$postId/'
+      path: '/posts/$postId'
+      fullPath: '/posts/$postId/'
+      preLoaderRoute: typeof LayoutPostsPostIdIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/posts/$postId/edit': {
+      id: '/_layout/posts/$postId/edit'
+      path: '/posts/$postId/edit'
+      fullPath: '/posts/$postId/edit'
+      preLoaderRoute: typeof LayoutPostsPostIdEditRouteImport
+      parentRoute: typeof LayoutRoute
+    }
   }
 }
 
@@ -211,6 +287,10 @@ interface LayoutRouteChildren {
   LayoutItemsRoute: typeof LayoutItemsRoute
   LayoutSettingsRoute: typeof LayoutSettingsRoute
   LayoutIndexRoute: typeof LayoutIndexRoute
+  LayoutPostsNewRoute: typeof LayoutPostsNewRoute
+  LayoutPostsIndexRoute: typeof LayoutPostsIndexRoute
+  LayoutPostsPostIdEditRoute: typeof LayoutPostsPostIdEditRoute
+  LayoutPostsPostIdIndexRoute: typeof LayoutPostsPostIdIndexRoute
 }
 
 const LayoutRouteChildren: LayoutRouteChildren = {
@@ -218,6 +298,10 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutItemsRoute: LayoutItemsRoute,
   LayoutSettingsRoute: LayoutSettingsRoute,
   LayoutIndexRoute: LayoutIndexRoute,
+  LayoutPostsNewRoute: LayoutPostsNewRoute,
+  LayoutPostsIndexRoute: LayoutPostsIndexRoute,
+  LayoutPostsPostIdEditRoute: LayoutPostsPostIdEditRoute,
+  LayoutPostsPostIdIndexRoute: LayoutPostsPostIdIndexRoute,
 }
 
 const LayoutRouteWithChildren =
