@@ -3,7 +3,6 @@ import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 
-import { ItemsService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,6 +17,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { deleteItemFn } from "@/server/functions/items.functions"
 import { handleError } from "@/utils"
 
 interface DeleteItemProps {
@@ -32,7 +32,7 @@ const DeleteItem = ({ id, onSuccess }: DeleteItemProps) => {
   const { handleSubmit } = useForm()
 
   const deleteItem = async (id: string) => {
-    await ItemsService.deleteItem({ path: { id } })
+    await deleteItemFn({ data: { id } })
   }
 
   const mutation = useMutation({

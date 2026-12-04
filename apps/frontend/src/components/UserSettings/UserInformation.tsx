@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { UsersService, type UserUpdateMe } from "@/client"
+import type { UserUpdateMe } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -20,6 +20,7 @@ import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { cn } from "@/lib/utils"
 import { m } from "@/paraglide/messages"
+import { updateUserMeFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>
@@ -52,8 +53,7 @@ const UserInformation = () => {
   }
 
   const mutation = useMutation({
-    mutationFn: (data: UserUpdateMe) =>
-      UsersService.updateUserMe({ body: data }),
+    mutationFn: (data: UserUpdateMe) => updateUserMeFn({ data }),
     onSuccess: () => {
       showSuccessToast(m.admin_user_updated_success())
       toggleEditMode()

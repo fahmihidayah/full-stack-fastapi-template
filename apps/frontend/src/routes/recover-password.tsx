@@ -8,7 +8,6 @@ import {
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { LoginService } from "@/client"
 import { AuthLayout } from "@/components/Common/AuthLayout"
 import {
   Form,
@@ -20,9 +19,10 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { isLoggedIn } from "@/hooks/useAuth"
+import { currentUserQueryOptions } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { recoverPasswordFn } from "@/server/functions/auth.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>
@@ -34,8 +34,11 @@ type FormData = z.infer<ReturnType<typeof getFormSchema>>
 
 export const Route = createFileRoute("/recover-password")({
   component: RecoverPassword,
-  beforeLoad: async () => {
-    if (isLoggedIn()) {
+  beforeLoad: async ({ context }) => {
+    const user = await context.queryClient.ensureQueryData(
+      currentUserQueryOptions,
+    )
+    if (user) {
       throw redirect({
         to: "/",
       })
@@ -61,8 +64,8 @@ function RecoverPassword() {
   const { showSuccessToast, showErrorToast } = useCustomToast()
 
   const recoverPassword = async (data: FormData) => {
-    await LoginService.recoverPassword({
-      path: { email: data.email },
+    await recoverPasswordFn({
+      data: { email: data.email },
     })
   }
 

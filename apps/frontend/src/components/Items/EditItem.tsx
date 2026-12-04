@@ -5,7 +5,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { type ItemPublic, ItemsService } from "@/client"
+import type { ItemPublic } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { updateItemFn } from "@/server/functions/items.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>
@@ -62,7 +63,7 @@ const EditItem = ({ item, onSuccess }: EditItemProps) => {
 
   const mutation = useMutation({
     mutationFn: (data: FormData) =>
-      ItemsService.updateItem({ path: { id: item.id }, body: data }),
+      updateItemFn({ data: { id: item.id, body: data } }),
     onSuccess: () => {
       showSuccessToast(m.items_updated_success())
       setIsOpen(false)

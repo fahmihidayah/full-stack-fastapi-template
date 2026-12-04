@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useForm } from "react-hook-form"
 
-import { UsersService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,6 +16,7 @@ import { LoadingButton } from "@/components/ui/loading-button"
 import useAuth from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { deleteUserMeFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
 const DeleteConfirmation = () => {
@@ -26,7 +26,7 @@ const DeleteConfirmation = () => {
   const { logout } = useAuth()
 
   const mutation = useMutation({
-    mutationFn: () => UsersService.deleteUserMe(),
+    mutationFn: () => deleteUserMeFn(),
     onSuccess: () => {
       showSuccessToast(m.settings_account_deleted_success())
       logout()

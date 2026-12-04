@@ -3,7 +3,6 @@ import { Trash2 } from "lucide-react"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 
-import { UsersService } from "@/client"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -18,6 +17,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { deleteUserFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
 interface DeleteUserProps {
@@ -32,7 +32,7 @@ const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
   const { handleSubmit } = useForm()
 
   const deleteUser = async (id: string) => {
-    await UsersService.deleteUser({ path: { user_id: id } })
+    await deleteUserFn({ data: { user_id: id } })
   }
 
   const mutation = useMutation({

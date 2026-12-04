@@ -20,7 +20,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import useAuth, { isLoggedIn } from "@/hooks/useAuth"
+import useAuth, { currentUserQueryOptions } from "@/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
 const getFormSchema = () =>
@@ -36,8 +36,11 @@ type FormData = z.infer<ReturnType<typeof getFormSchema>>
 
 export const Route = createFileRoute("/login")({
   component: Login,
-  beforeLoad: async () => {
-    if (isLoggedIn()) {
+  beforeLoad: async ({ context }) => {
+    const user = await context.queryClient.ensureQueryData(
+      currentUserQueryOptions,
+    )
+    if (user) {
       throw redirect({
         to: "/",
       })

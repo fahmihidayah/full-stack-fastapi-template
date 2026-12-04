@@ -1,30 +1,30 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query"
+import {
+  dehydrate,
+  hydrate,
+  MutationCache,
+  QueryCache,
+  QueryClient,
+} from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
-import { AxiosError } from "axios"
-import { client } from "./client/client.gen"
 import { routeTree } from "./routeTree.gen"
-
-client.setConfig({
-  baseURL: import.meta.env.VITE_API_URL ?? "",
-  auth: () =>
-    typeof window !== "undefined"
-      ? localStorage.getItem("access_token") || ""
-      : "",
-})
+import { UNAUTHORIZED_ERROR_PREFIX } from "./utils"
 
 const handleApiError = (error: Error) => {
   if (
     typeof window !== "undefined" &&
-    error instanceof AxiosError &&
-    [401, 403].includes(error.response?.status ?? 0)
+    error.message.startsWith(UNAUTHORIZED_ERROR_PREFIX)
   ) {
-    localStorage.removeItem("access_token")
     window.location.href = "/login"
   }
 }
 
 export function getRouter() {
   const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 1000 * 30,
+      },
+    },
     queryCache: new QueryCache({
       onError: handleApiError,
     }),
@@ -37,6 +37,16 @@ export function getRouter() {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
+    dehydrate: () => ({
+      queryClientState: JSON.stringify(
+        dehydrate(queryClient, {
+          shouldDehydrateMutation: () => false,
+        }),
+      ),
+    }),
+    hydrate: (dehydrated) => {
+      hydrate(queryClient, JSON.parse(dehydrated.queryClientState))
+    },
   })
 
   return router

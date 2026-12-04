@@ -5,7 +5,7 @@ import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { type UserPublic, UsersService } from "@/client"
+import type { UserPublic } from "@/client"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { updateUserFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>
@@ -81,7 +82,18 @@ const EditUser = ({ user, onSuccess }: EditUserProps) => {
 
   const mutation = useMutation({
     mutationFn: (data: FormData) =>
-      UsersService.updateUser({ path: { user_id: user.id }, body: data }),
+      updateUserFn({
+        data: {
+          user_id: user.id,
+          body: {
+            email: data.email,
+            full_name: data.full_name,
+            password: data.password || undefined,
+            is_superuser: data.is_superuser,
+            is_active: data.is_active,
+          },
+        },
+      }),
     onSuccess: () => {
       showSuccessToast(m.admin_user_updated_success())
       setIsOpen(false)

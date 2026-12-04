@@ -1,14 +1,23 @@
 import { AxiosError } from "axios"
 import { m } from "@/paraglide/messages"
 
+export const UNAUTHORIZED_ERROR_PREFIX = "[UNAUTHORIZED] "
+
 function extractErrorMessage(err: Error): string {
   if (err instanceof AxiosError) {
-    const errDetail = (err.response?.data as any)?.detail
+    const errDetail = (err.response?.data as { detail?: unknown } | undefined)
+      ?.detail
     if (Array.isArray(errDetail) && errDetail.length > 0) {
-      return errDetail[0].msg
+      return (errDetail[0] as { msg?: string }).msg || err.message
     }
     if (typeof errDetail === "string") {
       return errDetail
+    }
+    return err.message
+  }
+  if (err instanceof Error && err.message) {
+    if (err.message.startsWith(UNAUTHORIZED_ERROR_PREFIX)) {
+      return err.message.slice(UNAUTHORIZED_ERROR_PREFIX.length)
     }
     return err.message
   }

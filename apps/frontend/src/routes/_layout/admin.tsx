@@ -1,33 +1,34 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense } from "react"
 
-import { type UserPublic, UsersService } from "@/client"
+import type { UserPublic } from "@/client"
 import AddUser from "@/components/Admin/AddUser"
 import { columns, type UserTableData } from "@/components/Admin/columns"
 import { DataTable } from "@/components/Common/DataTable"
 import PendingUsers from "@/components/Pending/PendingUsers"
 import useAuth from "@/hooks/useAuth"
 import { m } from "@/paraglide/messages"
+import { getUsersFn } from "@/server/functions/users.functions"
 
 function getUsersQueryOptions() {
-  return {
-    queryFn: async () =>
-      (await UsersService.readUsers({ query: { skip: 0, limit: 100 } })).data,
+  return queryOptions({
+    queryFn: () => getUsersFn({ data: { skip: 0, limit: 100 } }),
     queryKey: ["users"],
-  }
+  })
 }
 
 export const Route = createFileRoute("/_layout/admin")({
   component: Admin,
-  beforeLoad: async () => {
-    const { data: user } = await UsersService.readUserMe()
-    if (!user.is_superuser) {
+  beforeLoad: async ({ context }) => {
+    if (!context.user.is_superuser) {
       throw redirect({
         to: "/",
       })
     }
   },
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(getUsersQueryOptions()),
   head: () => ({
     meta: [
       {

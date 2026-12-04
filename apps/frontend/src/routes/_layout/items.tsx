@@ -1,25 +1,26 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Search } from "lucide-react"
 import { Suspense } from "react"
 
-import { ItemsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import AddItem from "@/components/Items/AddItem"
 import { columns } from "@/components/Items/columns"
 import PendingItems from "@/components/Pending/PendingItems"
 import { m } from "@/paraglide/messages"
+import { getItemsFn } from "@/server/functions/items.functions"
 
 function getItemsQueryOptions() {
-  return {
-    queryFn: async () =>
-      (await ItemsService.readItems({ query: { skip: 0, limit: 100 } })).data,
+  return queryOptions({
+    queryFn: () => getItemsFn({ data: { skip: 0, limit: 100 } }),
     queryKey: ["items"],
-  }
+  })
 }
 
 export const Route = createFileRoute("/_layout/items")({
   component: Items,
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(getItemsQueryOptions()),
   head: () => ({
     meta: [
       {

@@ -9,7 +9,6 @@ import {
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { LoginService } from "@/client"
 import { AuthLayout } from "@/components/Common/AuthLayout"
 import {
   Form,
@@ -21,9 +20,10 @@ import {
 } from "@/components/ui/form"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import { isLoggedIn } from "@/hooks/useAuth"
+import { currentUserQueryOptions } from "@/hooks/useAuth"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
+import { resetPasswordFn } from "@/server/functions/auth.functions"
 import { handleError } from "@/utils"
 
 const searchSchema = z.object({
@@ -51,8 +51,11 @@ type FormData = z.infer<ReturnType<typeof getFormSchema>>
 export const Route = createFileRoute("/reset-password")({
   component: ResetPassword,
   validateSearch: searchSchema,
-  beforeLoad: async ({ search }) => {
-    if (isLoggedIn()) {
+  beforeLoad: async ({ context, search }) => {
+    const user = await context.queryClient.ensureQueryData(
+      currentUserQueryOptions,
+    )
+    if (user) {
       throw redirect({ to: "/" })
     }
     if (!search.token) {
@@ -86,7 +89,7 @@ function ResetPassword() {
 
   const mutation = useMutation({
     mutationFn: (data: { new_password: string; token: string }) =>
-      LoginService.resetPassword({ body: data }),
+      resetPasswordFn({ data }),
     onSuccess: () => {
       showSuccessToast(m.settings_password_updated_success())
       form.reset()

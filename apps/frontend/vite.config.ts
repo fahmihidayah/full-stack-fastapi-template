@@ -7,14 +7,6 @@ import { defineConfig } from "vite"
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  environments: {
-    client: {
-      build: {
-        outDir: "../backend/app/frontend",
-        emptyOutDir: true,
-      },
-    },
-  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
@@ -26,14 +18,7 @@ export default defineConfig({
       outdir: "./src/paraglide",
       strategy: ["localStorage", "baseLocale"],
     }),
-    tanstackStart({
-      spa: {
-        enabled: true,
-        prerender: {
-          outputPath: "/index.html",
-        },
-      },
-    }),
+    tanstackStart(),
     react(),
     tailwindcss(),
   ],

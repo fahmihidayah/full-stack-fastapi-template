@@ -1,37 +1,40 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
-import {
-  type Body_login_login_access_token as AccessToken,
-  LoginService,
-  type UserPublic,
-  type UserRegister,
-  UsersService,
+import type {
+  Body_login_login_access_token as AccessToken,
+  UserPublic,
+  UserRegister,
 } from "@/client"
+import {
+  getCurrentUserFn,
+  loginFn,
+  logoutFn,
+  registerUserFn,
+} from "@/server/functions/auth.functions"
 import { handleError } from "@/utils"
 import useCustomToast from "./useCustomToast"
 
-const isLoggedIn = () => {
-  return (
-    typeof window !== "undefined" &&
-    localStorage.getItem("access_token") !== null
-  )
-}
+export const currentUserQueryOptions = queryOptions<UserPublic | null, Error>({
+  queryKey: ["currentUser"],
+  queryFn: () => getCurrentUserFn(),
+  staleTime: 1000 * 60,
+})
 
 const useAuth = () => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
-  const { data: user } = useQuery<UserPublic | null, Error>({
-    queryKey: ["currentUser"],
-    queryFn: async () => (await UsersService.readUserMe()).data,
-    enabled: isLoggedIn(),
-  })
+  const { data: user } = useQuery(currentUserQueryOptions)
 
   const signUpMutation = useMutation({
-    mutationFn: (data: UserRegister) =>
-      UsersService.registerUser({ body: data }),
+    mutationFn: (data: UserRegister) => registerUserFn({ data }),
     onSuccess: () => {
       navigate({ to: "/login" })
     },
@@ -41,23 +44,25 @@ const useAuth = () => {
     },
   })
 
-  const login = async (data: AccessToken) => {
-    const response = await LoginService.loginAccessToken({
-      body: data,
-    })
-    localStorage.setItem("access_token", response.data.access_token)
-  }
-
   const loginMutation = useMutation({
-    mutationFn: login,
-    onSuccess: () => {
+    mutationFn: (data: AccessToken) =>
+      loginFn({
+        data: {
+          username: data.username,
+          password: data.password,
+        },
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["currentUser"] })
       navigate({ to: "/" })
     },
     onError: handleError.bind(showErrorToast),
   })
 
-  const logout = () => {
-    localStorage.removeItem("access_token")
+  const logout = async () => {
+    await logoutFn()
+    queryClient.setQueryData(["currentUser"], null)
+    queryClient.clear()
     navigate({ to: "/login" })
   }
 
@@ -69,5 +74,4 @@ const useAuth = () => {
   }
 }
 
-export { isLoggedIn }
 export default useAuth
