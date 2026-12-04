@@ -20,10 +20,10 @@ import {
 } from "@/components/ui/form"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import { currentUserQueryOptions } from "@/hooks/useAuth"
+import { currentUserQueryOptions } from "@/features/user/queries"
+import { resetPasswordFn } from "@/features/user/server/auth.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
-import { resetPasswordFn } from "@/server/functions/auth.functions"
 import { handleError } from "@/utils"
 
 const searchSchema = z.object({

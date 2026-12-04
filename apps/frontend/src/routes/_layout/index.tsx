@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import useAuth from "@/hooks/useAuth"
+import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/_layout/")({

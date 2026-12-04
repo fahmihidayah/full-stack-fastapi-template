@@ -15,9 +15,9 @@ import {
 } from "@/components/ui/dialog"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { deleteItemFn } from "@/features/items/server/items.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
-import { deleteItemFn } from "@/server/functions/items.functions"
 import { handleError } from "@/utils"
 
 interface DeleteItemProps {

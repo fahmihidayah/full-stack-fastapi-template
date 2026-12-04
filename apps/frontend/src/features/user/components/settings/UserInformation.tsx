@@ -16,11 +16,11 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
-import useAuth from "@/hooks/useAuth"
+import useAuth from "@/features/user/hooks/useAuth"
+import { updateUserMeFn } from "@/features/user/server/users.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { cn } from "@/lib/utils"
 import { m } from "@/paraglide/messages"
-import { updateUserMeFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>

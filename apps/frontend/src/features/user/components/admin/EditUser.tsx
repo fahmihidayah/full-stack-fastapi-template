@@ -28,9 +28,9 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
+import { updateUserFn } from "@/features/user/server/users.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
-import { updateUserFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>

@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { Trash2 } from "lucide-react"
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 
 import { Button } from "@/components/ui/button"
@@ -10,54 +12,64 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { LoadingButton } from "@/components/ui/loading-button"
-import useAuth from "@/hooks/useAuth"
+import { deleteUserFn } from "@/features/user/server/users.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
-import { deleteUserMeFn } from "@/server/functions/users.functions"
 import { handleError } from "@/utils"
 
-const DeleteConfirmation = () => {
+interface DeleteUserProps {
+  id: string
+  onSuccess: () => void
+}
+
+const DeleteUser = ({ id, onSuccess }: DeleteUserProps) => {
+  const [isOpen, setIsOpen] = useState(false)
   const queryClient = useQueryClient()
   const { showSuccessToast, showErrorToast } = useCustomToast()
   const { handleSubmit } = useForm()
-  const { logout } = useAuth()
+
+  const deleteUser = async (id: string) => {
+    await deleteUserFn({ data: { user_id: id } })
+  }
 
   const mutation = useMutation({
-    mutationFn: () => deleteUserMeFn(),
+    mutationFn: deleteUser,
     onSuccess: () => {
-      showSuccessToast(m.settings_account_deleted_success())
-      logout()
+      showSuccessToast(m.admin_user_deleted_success())
+      setIsOpen(false)
+      onSuccess()
     },
     onError: handleError.bind(showErrorToast),
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["currentUser"] })
+      queryClient.invalidateQueries()
     },
   })
 
   const onSubmit = async () => {
-    mutation.mutate()
+    mutation.mutate(id)
   }
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="destructive" className="mt-3">
-          {m.settings_delete_account_heading()}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DropdownMenuItem
+        variant="destructive"
+        onSelect={(e) => e.preventDefault()}
+        onClick={() => setIsOpen(true)}
+      >
+        <Trash2 />
+        {m.admin_delete_user()}
+      </DropdownMenuItem>
+      <DialogContent className="sm:max-w-md">
         <form onSubmit={handleSubmit(onSubmit)}>
           <DialogHeader>
-            <DialogTitle>{m.settings_delete_confirm_title()}</DialogTitle>
+            <DialogTitle>{m.admin_delete_user()}</DialogTitle>
             <DialogDescription>
-              {m.settings_delete_confirm_prefix()}{" "}
-              <strong>{m.settings_delete_confirm_strong_deleted()}</strong>{" "}
-              {m.settings_delete_confirm_middle()}{" "}
-              <strong>{m.settings_delete_confirm_strong_action()}</strong>{" "}
-              {m.settings_delete_confirm_suffix()}
+              {m.admin_delete_user_description_prefix()}{" "}
+              <strong>{m.admin_delete_user_description_strong()}</strong>{" "}
+              {m.admin_delete_user_description_suffix()}
             </DialogDescription>
           </DialogHeader>
 
@@ -81,4 +93,4 @@ const DeleteConfirmation = () => {
   )
 }
 
-export default DeleteConfirmation
+export default DeleteUser

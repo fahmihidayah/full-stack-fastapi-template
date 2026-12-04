@@ -1,30 +1,18 @@
-import {
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
 import type {
   Body_login_login_access_token as AccessToken,
-  UserPublic,
   UserRegister,
 } from "@/client"
+import { currentUserQueryOptions } from "@/features/user/queries"
 import {
-  getCurrentUserFn,
   loginFn,
   logoutFn,
   registerUserFn,
-} from "@/server/functions/auth.functions"
+} from "@/features/user/server/auth.functions"
+import useCustomToast from "@/hooks/useCustomToast"
 import { handleError } from "@/utils"
-import useCustomToast from "./useCustomToast"
-
-export const currentUserQueryOptions = queryOptions<UserPublic | null, Error>({
-  queryKey: ["currentUser"],
-  queryFn: () => getCurrentUserFn(),
-  staleTime: 1000 * 60,
-})
 
 const useAuth = () => {
   const navigate = useNavigate()

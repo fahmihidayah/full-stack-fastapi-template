@@ -7,7 +7,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { currentUserQueryOptions } from "@/hooks/useAuth"
+import { currentUserQueryOptions } from "@/features/user/queries"
 
 export const Route = createFileRoute("/_layout")({
   component: Layout,

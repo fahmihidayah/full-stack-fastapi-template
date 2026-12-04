@@ -1,31 +1,12 @@
 import { createServerFn } from "@tanstack/react-start"
-import { z } from "zod"
 import { ItemsService } from "@/client"
+import {
+  createItemInputSchema,
+  deleteItemInputSchema,
+  readItemsInputSchema,
+  updateItemInputSchema,
+} from "@/features/items/schemas"
 import { getServerApiClient, withApiErrorHandling } from "@/server/api-client"
-
-const readItemsInputSchema = z
-  .object({
-    skip: z.number().int().min(0).default(0),
-    limit: z.number().int().min(1).max(500).default(100),
-  })
-  .optional()
-
-const createItemInputSchema = z.object({
-  title: z.string().min(1),
-  description: z.string().nullable().optional(),
-})
-
-const updateItemInputSchema = z.object({
-  id: z.string().min(1),
-  body: z.object({
-    title: z.string().nullable().optional(),
-    description: z.string().nullable().optional(),
-  }),
-})
-
-const deleteItemInputSchema = z.object({
-  id: z.string().min(1),
-})
 
 export const getItemsFn = createServerFn({ method: "GET" })
   .validator(readItemsInputSchema)

@@ -16,7 +16,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import useAuth from "@/hooks/useAuth"
+import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 import { getInitials } from "@/utils"
 

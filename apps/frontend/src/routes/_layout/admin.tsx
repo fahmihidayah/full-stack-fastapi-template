@@ -1,22 +1,18 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
+import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { Suspense } from "react"
 
 import type { UserPublic } from "@/client"
-import AddUser from "@/components/Admin/AddUser"
-import { columns, type UserTableData } from "@/components/Admin/columns"
 import { DataTable } from "@/components/Common/DataTable"
-import PendingUsers from "@/components/Pending/PendingUsers"
-import useAuth from "@/hooks/useAuth"
+import AddUser from "@/features/user/components/admin/AddUser"
+import {
+  columns,
+  type UserTableData,
+} from "@/features/user/components/admin/columns"
+import PendingUsers from "@/features/user/components/admin/PendingUsers"
+import useAuth from "@/features/user/hooks/useAuth"
+import { usersQueryOptions } from "@/features/user/queries"
 import { m } from "@/paraglide/messages"
-import { getUsersFn } from "@/server/functions/users.functions"
-
-function getUsersQueryOptions() {
-  return queryOptions({
-    queryFn: () => getUsersFn({ data: { skip: 0, limit: 100 } }),
-    queryKey: ["users"],
-  })
-}
 
 export const Route = createFileRoute("/_layout/admin")({
   component: Admin,
@@ -28,7 +24,7 @@ export const Route = createFileRoute("/_layout/admin")({
     }
   },
   loader: ({ context }) =>
-    context.queryClient.ensureQueryData(getUsersQueryOptions()),
+    context.queryClient.ensureQueryData(usersQueryOptions()),
   head: () => ({
     meta: [
       {
@@ -40,7 +36,7 @@ export const Route = createFileRoute("/_layout/admin")({
 
 function UsersTableContent() {
   const { user: currentUser } = useAuth()
-  const { data: users } = useSuspenseQuery(getUsersQueryOptions())
+  const { data: users } = useSuspenseQuery(usersQueryOptions())
 
   const tableData: UserTableData[] = users.data.map((user: UserPublic) => ({
     ...user,

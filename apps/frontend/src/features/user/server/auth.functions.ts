@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start"
-import { z } from "zod"
 import { LoginService, type UserPublic, UsersService } from "@/client"
+import {
+  loginInputSchema,
+  recoverPasswordInputSchema,
+  registerInputSchema,
+  resetPasswordInputSchema,
+} from "@/features/user/schemas"
 import {
   clearAuthTokenCookie,
   getAuthToken,
@@ -8,26 +13,6 @@ import {
   setAuthTokenCookie,
   withApiErrorHandling,
 } from "@/server/api-client"
-
-const loginInputSchema = z.object({
-  username: z.email(),
-  password: z.string().min(1),
-})
-
-const registerInputSchema = z.object({
-  email: z.email(),
-  password: z.string().min(8),
-  full_name: z.string().nullable().optional(),
-})
-
-const recoverPasswordInputSchema = z.object({
-  email: z.email(),
-})
-
-const resetPasswordInputSchema = z.object({
-  token: z.string().min(1),
-  new_password: z.string().min(8),
-})
 
 export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<UserPublic | null> => {

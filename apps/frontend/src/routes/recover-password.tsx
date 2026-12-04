@@ -19,10 +19,10 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
-import { currentUserQueryOptions } from "@/hooks/useAuth"
+import { currentUserQueryOptions } from "@/features/user/queries"
+import { recoverPasswordFn } from "@/features/user/server/auth.functions"
 import useCustomToast from "@/hooks/useCustomToast"
 import { m } from "@/paraglide/messages"
-import { recoverPasswordFn } from "@/server/functions/auth.functions"
 import { handleError } from "@/utils"
 
 const getFormSchema = () =>

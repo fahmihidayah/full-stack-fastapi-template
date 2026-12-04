@@ -1,51 +1,18 @@
 import { createServerFn } from "@tanstack/react-start"
-import { z } from "zod"
 import { UsersService } from "@/client"
+import {
+  createUserInputSchema,
+  deleteUserInputSchema,
+  readUsersInputSchema,
+  updatePasswordMeInputSchema,
+  updateUserInputSchema,
+  updateUserMeInputSchema,
+} from "@/features/user/schemas"
 import {
   clearAuthTokenCookie,
   getServerApiClient,
   withApiErrorHandling,
 } from "@/server/api-client"
-
-const readUsersInputSchema = z
-  .object({
-    skip: z.number().int().min(0).default(0),
-    limit: z.number().int().min(1).max(500).default(100),
-  })
-  .optional()
-
-const createUserInputSchema = z.object({
-  email: z.email(),
-  password: z.string().min(8),
-  full_name: z.string().nullable().optional(),
-  is_superuser: z.boolean().optional(),
-  is_active: z.boolean().optional(),
-})
-
-const updateUserInputSchema = z.object({
-  user_id: z.string().min(1),
-  body: z.object({
-    email: z.email().nullable().optional(),
-    password: z.string().min(8).nullable().optional(),
-    full_name: z.string().nullable().optional(),
-    is_superuser: z.boolean().optional(),
-    is_active: z.boolean().optional(),
-  }),
-})
-
-const deleteUserInputSchema = z.object({
-  user_id: z.string().min(1),
-})
-
-const updateUserMeInputSchema = z.object({
-  full_name: z.string().nullable().optional(),
-  email: z.email().nullable().optional(),
-})
-
-const updatePasswordMeInputSchema = z.object({
-  current_password: z.string().min(1),
-  new_password: z.string().min(8),
-})
 
 export const getUsersFn = createServerFn({ method: "GET" })
   .validator(readUsersInputSchema)

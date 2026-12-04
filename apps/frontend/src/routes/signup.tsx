@@ -18,7 +18,8 @@ import {
 import { Input } from "@/components/ui/input"
 import { LoadingButton } from "@/components/ui/loading-button"
 import { PasswordInput } from "@/components/ui/password-input"
-import useAuth, { currentUserQueryOptions } from "@/hooks/useAuth"
+import useAuth from "@/features/user/hooks/useAuth"
+import { currentUserQueryOptions } from "@/features/user/queries"
 import { m } from "@/paraglide/messages"
 
 const getFormSchema = () =>
