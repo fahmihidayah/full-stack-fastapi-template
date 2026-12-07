@@ -1,0 +1,150 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-sans:
+    "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+
+  --shadow-soft: 0 12px 30px rgb(37 50 76 / 0.05);
+  --shadow-brand: 0 12px 30px rgb(47 57 169 / 0.12);
+}
+
+html,
+body {
+  @apply bg-background;
+
+  @media (prefers-color-scheme: dark) {
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-mint: var(--brand-mint);
+  --color-brand-mint-soft: var(--brand-mint-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: #f8fafd;
+  --foreground: #17233e;
+  --card: #ffffff;
+  --card-foreground: #17233e;
+  --popover: #ffffff;
+  --popover-foreground: #17233e;
+  --primary: #2f39a9;
+  --primary-foreground: #ffffff;
+  --primary-soft: #eef0ff;
+  --primary-hover: #252e91;
+  --secondary: #22314d;
+  --secondary-foreground: #ffffff;
+  --muted: #eef0ff;
+  --muted-foreground: #657189;
+  --accent: #ecfbf8;
+  --accent-foreground: #174d64;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #e0e5ef;
+  --input: #d8dfea;
+  --ring: #2f39a9;
+  --brand-mint: #72e7d1;
+  --brand-mint-soft: #ecfbf8;
+  --chart-1: #2f39a9;
+  --chart-2: #22314d;
+  --chart-3: #72e7d1;
+  --chart-4: #15d8b3;
+  --chart-5: #6366f1;
+  --sidebar: #f2f8fa;
+  --sidebar-foreground: #17233e;
+  --sidebar-primary: #2f39a9;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eef0ff;
+  --sidebar-accent-foreground: #2f39a9;
+  --sidebar-border: #e0e5ef;
+  --sidebar-ring: #2f39a9;
+}
+
+.dark {
+  --background: #07131f;
+  --foreground: #eef8fa;
+  --card: #0d2130;
+  --card-foreground: #eef8fa;
+  --popover: #0d2130;
+  --popover-foreground: #eef8fa;
+  --primary: #818cf8;
+  --primary-foreground: #0b1120;
+  --primary-soft: #312e81;
+  --primary-hover: #6366f1;
+  --secondary: #6366f1;
+  --secondary-foreground: #ffffff;
+  --muted: #1e1b4b;
+  --muted-foreground: #a9bec7;
+  --accent: #123f49;
+  --accent-foreground: #b8fff1;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: #1d3a49;
+  --input: #244757;
+  --ring: #818cf8;
+  --brand-mint: #5eead4;
+  --brand-mint-soft: #134e4a;
+  --chart-1: #818cf8;
+  --chart-2: #6366f1;
+  --chart-3: #5eead4;
+  --chart-4: #34d399;
+  --chart-5: #a5b4fc;
+  --sidebar: #091a28;
+  --sidebar-foreground: #eef8fa;
+  --sidebar-primary: #818cf8;
+  --sidebar-primary-foreground: #0b1120;
+  --sidebar-accent: #123f49;
+  --sidebar-accent-foreground: #b8fff1;
+  --sidebar-border: #1d3a49;
+  --sidebar-ring: #818cf8;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

@@ -1,0 +1,21 @@
+.DS_Store
+.env
+/node_modules/
+
+# React Router
+/.react-router/
+/build/
+/uploads/*
+
+# Database
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+/backups/*
+!backups/.gitkeep
+
+# Test coverage
+/coverage/
+
+react-router-starter.zip

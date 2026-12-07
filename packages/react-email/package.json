@@ -2,6 +2,12 @@
   "name": "emails",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "exports": {
+    "./new-account": "./emails/new_account.tsx",
+    "./reset-password": "./emails/reset_password.tsx",
+    "./test-email": "./emails/test_email.tsx"
+  },
   "scripts": {
     "build": "email build",
     "dev": "email dev --port 3333",
