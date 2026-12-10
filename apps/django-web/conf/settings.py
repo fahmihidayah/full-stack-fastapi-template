@@ -29,10 +29,31 @@ USE_TZ = env("USE_TZ", default=True)
 # -----------------------------------------------------------------------------
 # Emails
 # -----------------------------------------------------------------------------
+PROJECT_NAME = env("PROJECT_NAME", default="Django Web")
+FRONTEND_HOST = env("FRONTEND_HOST", default="http://localhost:8001")
+
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="")
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend"
 )
+SMTP_HOST = env("SMTP_HOST", default=env("EMAIL_HOST", default=""))
+SMTP_PORT = env.int("SMTP_PORT", default=env.int("EMAIL_PORT", default=587))
+SMTP_TLS = env.bool("SMTP_TLS", default=env.bool("EMAIL_USE_TLS", default=True))
+SMTP_SSL = env.bool("SMTP_SSL", default=env.bool("EMAIL_USE_SSL", default=False))
+SMTP_USER = env("SMTP_USER", default=env("EMAIL_HOST_USER", default=""))
+SMTP_PASSWORD = env("SMTP_PASSWORD", default=env("EMAIL_HOST_PASSWORD", default=""))
+EMAILS_FROM_EMAIL = env("EMAILS_FROM_EMAIL", default=DEFAULT_FROM_EMAIL)
+EMAILS_FROM_NAME = env("EMAILS_FROM_NAME", default=PROJECT_NAME)
+EMAIL_RESET_TOKEN_EXPIRE_HOURS = env.int("EMAIL_RESET_TOKEN_EXPIRE_HOURS", default=48)
+
+EMAIL_HOST = SMTP_HOST
+EMAIL_PORT = SMTP_PORT
+EMAIL_USE_TLS = SMTP_TLS and not SMTP_SSL
+EMAIL_USE_SSL = SMTP_SSL
+EMAIL_HOST_USER = SMTP_USER
+EMAIL_HOST_PASSWORD = SMTP_PASSWORD
+if not DEFAULT_FROM_EMAIL and EMAILS_FROM_EMAIL:
+    DEFAULT_FROM_EMAIL = EMAILS_FROM_EMAIL
 
 # -----------------------------------------------------------------------------
 # Security and Users
@@ -75,11 +96,16 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # Third party
+    "rest_framework",
     "webpack_loader",
     # Local
     "conf.apps.CustomAdminConfig",
     "apps.misc",
     "apps.users",
+    "apps.categories",
+    "apps.posts",
+    "apps.media",
+    "apps.emails",
 ]
 
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
@@ -91,6 +117,19 @@ UNFOLD = {
     "SITE_URL": "/",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
+}
+
+# -----------------------------------------------------------------------------
+# Django REST Framework
+# -----------------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.BasicAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
 }
 
 MIDDLEWARE = [
@@ -129,6 +168,25 @@ STATIC_ROOT = env("STATIC_ROOT", default=root_path("static"))
 MEDIA_URL = env("MEDIA_URL", default="/media/")
 MEDIA_ROOT = env("MEDIA_ROOT", default=root_path("media"))
 ADMIN_MEDIA_PREFIX = STATIC_URL + "admin/"
+
+# Media library storage & processing (mirrors backend settings)
+MEDIA_STORAGE_BACKEND = env("MEDIA_STORAGE_BACKEND", default="local")
+MEDIA_LOCAL_DIR = env("MEDIA_LOCAL_DIR", default=MEDIA_ROOT)
+MEDIA_LOCAL_BASE_URL = env("MEDIA_LOCAL_BASE_URL", default=None)
+MEDIA_S3_BUCKET = env("MEDIA_S3_BUCKET", default=None)
+MEDIA_S3_REGION = env("MEDIA_S3_REGION", default="us-east-1")
+MEDIA_S3_ENDPOINT_URL = env("MEDIA_S3_ENDPOINT_URL", default=None)
+MEDIA_S3_ACCESS_KEY_ID = env("MEDIA_S3_ACCESS_KEY_ID", default=None)
+MEDIA_S3_SECRET_ACCESS_KEY = env("MEDIA_S3_SECRET_ACCESS_KEY", default=None)
+MEDIA_S3_PUBLIC_URL = env("MEDIA_S3_PUBLIC_URL", default=None)
+MEDIA_S3_PRESIGNED_URL_EXPIRE_SECONDS = env.int(
+    "MEDIA_S3_PRESIGNED_URL_EXPIRE_SECONDS", default=3600
+)
+MEDIA_MAX_FILE_SIZE_MB = env.int("MEDIA_MAX_FILE_SIZE_MB", default=20)
+MEDIA_WEBP_QUALITY = env.int("MEDIA_WEBP_QUALITY", default=80)
+MEDIA_AUTO_CONVERT_IMAGES_TO_WEBP = env.bool(
+    "MEDIA_AUTO_CONVERT_IMAGES_TO_WEBP", default=False
+)
 
 STATICFILES_DIRS = (
     ("bundles", root_path("assets/bundles")),

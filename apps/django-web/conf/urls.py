@@ -7,6 +7,15 @@ from django.views.generic import TemplateView
 urlpatterns = [
     path("", TemplateView.as_view(template_name="landing.html"), name="home"),
     path("", include("apps.users.urls.auth")),
+    path("posts/", include("apps.posts.urls")),
+    path("categories/", include("apps.categories.urls")),
+    path("media-library/", include("apps.media.urls")),
+    path("emails/", include("apps.emails.urls")),
+    path("api/v1/categories/", include("apps.categories.api_urls")),
+    path("api/v1/posts/", include("apps.posts.api_urls")),
+    path("api/v1/media/", include("apps.media.api_urls")),
+    path("api/v1/utils/", include("apps.emails.api_urls")),
+    path("api-auth/", include("rest_framework.urls")),
     path("admin/", admin.site.urls),
 ]
 

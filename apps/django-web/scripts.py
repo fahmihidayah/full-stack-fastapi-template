@@ -1,10 +1,12 @@
 # This is a temporary workaround till Poetry supports scripts, see
 # https://github.com/sdispater/poetry/issues/241.
+import os
 from subprocess import check_call
 
 
 def server(*args) -> None:
-    check_call(["python", "manage.py", "runserver_plus", "0.0.0.0:8000"])
+    port = os.environ.get("DJANGO_PORT") or os.environ.get("PORT") or "8001"
+    check_call(["python", "manage.py", "runserver_plus", f"0.0.0.0:{port}"])
 
 
 def tests() -> None:

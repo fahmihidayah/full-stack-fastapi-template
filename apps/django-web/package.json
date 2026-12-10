@@ -1,0 +1,10 @@
+{
+  "name": "django-web",
+  "private": true,
+  "version": "0.2.0",
+  "scripts": {
+    "dev": "bash -c 'set -a; [ -f .env ] && . ./.env; set +a; if [ -x .venv/bin/python ]; then exec .venv/bin/python manage.py runserver_plus \"0.0.0.0:${DJANGO_PORT:-8001}\"; else exec poetry run server; fi'",
+    "migrate": "bash -c 'set -a; [ -f .env ] && . ./.env; set +a; if [ -x .venv/bin/python ]; then exec .venv/bin/python manage.py migrate; else exec poetry run migrate; fi'",
+    "test": "bash -c 'if [ -x .venv/bin/pytest ]; then exec .venv/bin/pytest tests/; else exec poetry run tests; fi'"
+  }
+}

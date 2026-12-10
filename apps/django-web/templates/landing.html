@@ -20,8 +20,12 @@
       </a>
 
       <nav class="hidden items-center gap-8 text-sm font-medium text-slate-300 md:flex">
-        <a href="#features" class="transition hover:text-white">Features</a>
-        <a href="#architecture" class="transition hover:text-white">Stack</a>
+        <a href="{% url 'posts:list' %}" class="transition hover:text-white">Posts</a>
+        <a href="{% url 'categories:list' %}" class="transition hover:text-white">Categories</a>
+        <a href="{% url 'media_library:list' %}" class="transition hover:text-white">Media</a>
+        {% if request.user.is_superuser %}
+          <a href="{% url 'emails:test' %}" class="transition hover:text-white">Email</a>
+        {% endif %}
         <a href="/admin/" class="transition hover:text-white">Admin</a>
       </nav>
 

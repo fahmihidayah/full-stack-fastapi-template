@@ -1,0 +1,60 @@
+{% extends 'app_base.html' %}
+
+{% block page_title %}Categories — Django Web{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <h1 class="text-2xl font-bold text-white">Categories</h1>
+    <p class="mt-1 text-sm text-slate-400">Organize posts into structured topics.</p>
+  </div>
+  {% if request.user.is_superuser %}
+    <a href="{% url 'categories:create' %}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-500">
+      New Category
+    </a>
+  {% endif %}
+</div>
+
+<div class="mt-8 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
+  {% if categories %}
+    <table class="min-w-full divide-y divide-slate-800 text-left text-sm">
+      <thead class="bg-slate-900/80 text-xs uppercase tracking-wider text-slate-400">
+        <tr>
+          <th class="px-6 py-3">Name</th>
+          <th class="px-6 py-3">Slug</th>
+          <th class="px-6 py-3">Description</th>
+          <th class="px-6 py-3">Posts</th>
+          {% if request.user.is_superuser %}
+            <th class="px-6 py-3 text-right">Actions</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-800/80">
+        {% for category in categories %}
+          <tr class="hover:bg-slate-900/40">
+            <td class="px-6 py-4 font-medium text-white">{{ category.name }}</td>
+            <td class="px-6 py-4 font-mono text-xs text-indigo-300">{{ category.slug }}</td>
+            <td class="px-6 py-4 text-slate-400">{{ category.description|default:"—" }}</td>
+            <td class="px-6 py-4 text-slate-300">{{ category.post_count }}</td>
+            {% if request.user.is_superuser %}
+              <td class="px-6 py-4 text-right">
+                <div class="inline-flex items-center gap-3">
+                  <a href="{% url 'categories:edit' category.id %}" class="text-indigo-400 hover:text-indigo-300">Edit</a>
+                  <form method="post" action="{% url 'categories:delete' category.id %}" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="text-rose-400 hover:text-rose-300">Delete</button>
+                  </form>
+                </div>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="px-6 py-12 text-center text-sm text-slate-400">
+      No categories yet.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
