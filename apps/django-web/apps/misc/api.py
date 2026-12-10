@@ -2,7 +2,10 @@ import json
 from functools import wraps
 from typing import Any, Callable, Dict, Tuple
 
-from django.http import HttpRequest, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.utils.decorators import method_decorator
+from django.views import View
+from django.views.decorators.csrf import csrf_exempt
 
 from apps.misc.exceptions import BadRequestError, DomainError
 
@@ -74,3 +77,60 @@ def api_view(
         return wrapper
 
     return decorator
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class JsonAPIView(View):
+    """Base CBV for JSON API endpoints with auth, method, and DomainError handling."""
+
+    require_auth: bool = True
+    require_superuser: bool = False
+    public_methods: Tuple[str, ...] = ()
+    superuser_methods: Tuple[str, ...] = ()
+
+    def http_method_not_allowed(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> JsonResponse:
+        return JsonResponse(
+            {"detail": f"Method '{request.method}' not allowed"},
+            status=405,
+        )
+
+    def _method_requires_superuser(self, method: str) -> bool:
+        return self.require_superuser or method in self.superuser_methods
+
+    def _method_requires_auth(self, method: str) -> bool:
+        if self._method_requires_superuser(method):
+            return True
+        return self.require_auth and method not in self.public_methods
+
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponse:
+        if request.method.lower() not in self.http_method_names:
+            return self.http_method_not_allowed(request, *args, **kwargs)
+
+        if self._method_requires_auth(request.method):
+            if not request.user.is_authenticated:
+                return JsonResponse(
+                    {"detail": "Authentication credentials were not provided."},
+                    status=401,
+                )
+
+        if self._method_requires_superuser(request.method):
+            if not request.user.is_superuser:
+                return JsonResponse(
+                    {"detail": "The user doesn't have enough privileges"},
+                    status=403,
+                )
+
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        except DomainError as exc:
+            return JsonResponse({"detail": exc.detail}, status=exc.status_code)
+
+    def parse_json(self) -> Dict[str, Any]:
+        return parse_json_body(self.request)
+
+    def parse_pagination(self) -> Tuple[int, int]:
+        return parse_pagination(self.request)

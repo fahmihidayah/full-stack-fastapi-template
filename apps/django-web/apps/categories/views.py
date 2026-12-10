@@ -1,14 +1,17 @@
+from typing import Any, Dict
 from uuid import UUID
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
-from django.views.decorators.csrf import csrf_exempt
+from django.shortcuts import redirect
+from django.views import View
+from django.views.generic import ListView, TemplateView
 
 from apps.categories.services import CategoryService, _UNSET, serialize_category
-from apps.misc.api import api_view, parse_json_body, parse_pagination
+from apps.misc.api import JsonAPIView
 from apps.misc.exceptions import DomainError
+from apps.misc.mixins import SuperuserRequiredMixin
 
 
 # -----------------------------------------------------------------------------
@@ -16,11 +19,12 @@ from apps.misc.exceptions import DomainError
 # -----------------------------------------------------------------------------
 
 
-@csrf_exempt
-@api_view(methods=("GET", "POST"), require_auth=True)
-def api_category_list(request: HttpRequest) -> JsonResponse:
-    if request.method == "GET":
-        skip, limit = parse_pagination(request)
+class CategoryListAPIView(JsonAPIView):
+    http_method_names = ["get", "post"]
+    superuser_methods = ("POST",)
+
+    def get(self, request: HttpRequest) -> JsonResponse:
+        skip, limit = self.parse_pagination()
         categories, count = CategoryService.list_categories(skip=skip, limit=limit)
         return JsonResponse(
             {
@@ -29,33 +33,26 @@ def api_category_list(request: HttpRequest) -> JsonResponse:
             }
         )
 
-    if not request.user.is_superuser:
-        return JsonResponse(
-            {"detail": "The user doesn't have enough privileges"}, status=403
+    def post(self, request: HttpRequest) -> JsonResponse:
+        payload = self.parse_json()
+        category = CategoryService.create_category(
+            name=payload.get("name"),
+            slug=payload.get("slug"),
+            description=payload.get("description"),
         )
-    payload = parse_json_body(request)
-    category = CategoryService.create_category(
-        name=payload.get("name"),
-        slug=payload.get("slug"),
-        description=payload.get("description"),
-    )
-    return JsonResponse(serialize_category(category), status=200)
+        return JsonResponse(serialize_category(category), status=200)
 
 
-@csrf_exempt
-@api_view(methods=("GET", "PUT", "DELETE"), require_auth=True)
-def api_category_detail(request: HttpRequest, category_id: UUID) -> JsonResponse:
-    if request.method == "GET":
+class CategoryDetailAPIView(JsonAPIView):
+    http_method_names = ["get", "put", "delete"]
+    superuser_methods = ("PUT", "DELETE")
+
+    def get(self, request: HttpRequest, category_id: UUID) -> JsonResponse:
         category = CategoryService.get_category(category_id=category_id)
         return JsonResponse(serialize_category(category))
 
-    if not request.user.is_superuser:
-        return JsonResponse(
-            {"detail": "The user doesn't have enough privileges"}, status=403
-        )
-
-    if request.method == "PUT":
-        payload = parse_json_body(request)
+    def put(self, request: HttpRequest, category_id: UUID) -> JsonResponse:
+        payload = self.parse_json()
         category = CategoryService.update_category(
             category_id=category_id,
             name=payload.get("name", _UNSET),
@@ -64,8 +61,9 @@ def api_category_detail(request: HttpRequest, category_id: UUID) -> JsonResponse
         )
         return JsonResponse(serialize_category(category))
 
-    CategoryService.delete_category(category_id=category_id)
-    return JsonResponse({"message": "Category deleted successfully"})
+    def delete(self, request: HttpRequest, category_id: UUID) -> JsonResponse:
+        CategoryService.delete_category(category_id=category_id)
+        return JsonResponse({"message": "Category deleted successfully"})
 
 
 # -----------------------------------------------------------------------------
@@ -73,21 +71,24 @@ def api_category_detail(request: HttpRequest, category_id: UUID) -> JsonResponse
 # -----------------------------------------------------------------------------
 
 
-@login_required
-def category_list_view(request: HttpRequest) -> HttpResponse:
-    categories = CategoryService.list_categories_with_counts()
-    return render(
-        request,
-        "categories/list.html",
-        {"categories": categories},
-    )
+class CategoryListView(LoginRequiredMixin, ListView):
+    template_name = "categories/list.html"
+    context_object_name = "categories"
+
+    def get_queryset(self):
+        return CategoryService.list_categories_with_counts()
 
 
-@login_required
-@user_passes_test(lambda u: u.is_superuser)
-def category_create_view(request: HttpRequest) -> HttpResponse:
-    form_data = {"name": "", "slug": "", "description": ""}
-    if request.method == "POST":
+class CategoryCreateView(SuperuserRequiredMixin, TemplateView):
+    template_name = "categories/form.html"
+
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context.setdefault("form_data", {"name": "", "slug": "", "description": ""})
+        context["is_edit"] = False
+        return context
+
+    def post(self, request: HttpRequest) -> HttpResponse:
         form_data = {
             "name": request.POST.get("name", ""),
             "slug": request.POST.get("slug", ""),
@@ -103,28 +104,41 @@ def category_create_view(request: HttpRequest) -> HttpResponse:
             return redirect("categories:list")
         except DomainError as exc:
             messages.error(request, exc.detail)
-    return render(
-        request,
-        "categories/form.html",
-        {"form_data": form_data, "is_edit": False},
-    )
+        return self.render_to_response(self.get_context_data(form_data=form_data))
 
 
-@login_required
-@user_passes_test(lambda u: u.is_superuser)
-def category_edit_view(request: HttpRequest, category_id: UUID) -> HttpResponse:
-    try:
-        category = CategoryService.get_category(category_id=category_id)
-    except DomainError as exc:
-        messages.error(request, exc.detail)
-        return redirect("categories:list")
+class CategoryUpdateView(SuperuserRequiredMixin, TemplateView):
+    template_name = "categories/form.html"
 
-    form_data = {
-        "name": category.name,
-        "slug": category.slug,
-        "description": category.description or "",
-    }
-    if request.method == "POST":
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponse:
+        if not request.user.is_authenticated or not request.user.is_superuser:
+            return super().dispatch(request, *args, **kwargs)
+        try:
+            self.category = CategoryService.get_category(
+                category_id=kwargs["category_id"]
+            )
+        except DomainError as exc:
+            messages.error(request, exc.detail)
+            return redirect("categories:list")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["category"] = self.category
+        context.setdefault(
+            "form_data",
+            {
+                "name": self.category.name,
+                "slug": self.category.slug,
+                "description": self.category.description or "",
+            },
+        )
+        context["is_edit"] = True
+        return context
+
+    def post(self, request: HttpRequest, category_id: UUID) -> HttpResponse:
         form_data = {
             "name": request.POST.get("name", ""),
             "slug": request.POST.get("slug", ""),
@@ -141,20 +155,17 @@ def category_edit_view(request: HttpRequest, category_id: UUID) -> HttpResponse:
             return redirect("categories:list")
         except DomainError as exc:
             messages.error(request, exc.detail)
-    return render(
-        request,
-        "categories/form.html",
-        {"category": category, "form_data": form_data, "is_edit": True},
-    )
+        return self.render_to_response(self.get_context_data(form_data=form_data))
 
 
-@login_required
-@user_passes_test(lambda u: u.is_superuser)
-def category_delete_view(request: HttpRequest, category_id: UUID) -> HttpResponse:
-    if request.method == "POST":
+class CategoryDeleteView(SuperuserRequiredMixin, View):
+    def get(self, request: HttpRequest, category_id: UUID) -> HttpResponse:
+        return redirect("categories:list")
+
+    def post(self, request: HttpRequest, category_id: UUID) -> HttpResponse:
         try:
             CategoryService.delete_category(category_id=category_id)
             messages.success(request, "Category deleted successfully.")
         except DomainError as exc:
             messages.error(request, exc.detail)
-    return redirect("categories:list")
+        return redirect("categories:list")

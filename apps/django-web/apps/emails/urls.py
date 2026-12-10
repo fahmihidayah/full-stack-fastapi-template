@@ -5,5 +5,5 @@ from apps.emails import views
 app_name = "emails"
 
 urlpatterns = [
-    path("test/", views.test_email_view, name="test"),
+    path("test/", views.TestEmailView.as_view(), name="test"),
 ]

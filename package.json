@@ -7,7 +7,13 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "turbo run dev --filter='./apps/*'",
+    "dev": "turbo run dev --filter='./apps/*' --concurrency=10",
+    "dev:backend": "turbo run dev --filter=backend",
+    "dev:frontend": "turbo run dev --filter=frontend",
+    "dev:tanstack": "turbo run dev --filter=fullstack-tanstack",
+    "dev:react-router": "turbo run dev --filter=starter-app",
+    "dev:django": "turbo run dev --filter=django-web",
+    "db:init": "bash scripts/init-dbs.sh",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "test": "turbo run test",

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev": "uv run fastapi dev app/main.py",
+    "dev": "bash -c 'set -a; [ -f .env ] && . ./.env; set +a; exec uv run fastapi dev app/main.py --port \"${BACKEND_PORT:-8000}\"'",
     "build": "uv run python -m compileall -q app",
     "prestart": "uv run bash scripts/prestart.sh",
     "test": "uv run bash scripts/test.sh",

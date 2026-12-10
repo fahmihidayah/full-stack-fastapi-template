@@ -1,14 +1,15 @@
-from typing import Optional
+from typing import Any, Dict, Optional
 from uuid import UUID
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
-from django.views.decorators.csrf import csrf_exempt
+from django.shortcuts import redirect
+from django.views import View
+from django.views.generic import DetailView, ListView, TemplateView
 
 from apps.categories.models import Category
-from apps.misc.api import api_view, parse_json_body, parse_pagination
+from apps.misc.api import JsonAPIView
 from apps.misc.exceptions import BadRequestError, DomainError
 from apps.posts.content import (
     extract_paragraphs,
@@ -47,11 +48,11 @@ def _parse_optional_int(raw: Optional[str], field_name: str) -> Optional[int]:
 # -----------------------------------------------------------------------------
 
 
-@csrf_exempt
-@api_view(methods=("GET", "POST"), require_auth=True)
-def api_post_list(request: HttpRequest) -> JsonResponse:
-    if request.method == "GET":
-        skip, limit = parse_pagination(request)
+class PostListAPIView(JsonAPIView):
+    http_method_names = ["get", "post"]
+
+    def get(self, request: HttpRequest) -> JsonResponse:
+        skip, limit = self.parse_pagination()
         category_id = _parse_optional_uuid(request.GET.get("category_id"), "category_id")
         author_id = _parse_optional_int(request.GET.get("author_id"), "author_id")
         status = request.GET.get("status") or None
@@ -75,26 +76,27 @@ def api_post_list(request: HttpRequest) -> JsonResponse:
             }
         )
 
-    payload = parse_json_body(request)
-    post = PostService.create_post(
-        title=payload.get("title"),
-        content=payload.get("content"),
-        status=payload.get("status", PostStatus.DRAFT),
-        category_id=payload.get("category_id"),
-        current_user=request.user,
-    )
-    return JsonResponse(serialize_post_public(post), status=200)
+    def post(self, request: HttpRequest) -> JsonResponse:
+        payload = self.parse_json()
+        post = PostService.create_post(
+            title=payload.get("title"),
+            content=payload.get("content"),
+            status=payload.get("status", PostStatus.DRAFT),
+            category_id=payload.get("category_id"),
+            current_user=request.user,
+        )
+        return JsonResponse(serialize_post_public(post), status=200)
 
 
-@csrf_exempt
-@api_view(methods=("GET", "PUT", "DELETE"), require_auth=True)
-def api_post_detail(request: HttpRequest, post_id: UUID) -> JsonResponse:
-    if request.method == "GET":
+class PostDetailAPIView(JsonAPIView):
+    http_method_names = ["get", "put", "delete"]
+
+    def get(self, request: HttpRequest, post_id: UUID) -> JsonResponse:
         post = PostService.get_post(post_id=post_id, current_user=request.user)
         return JsonResponse(serialize_post_public(post))
 
-    if request.method == "PUT":
-        payload = parse_json_body(request)
+    def put(self, request: HttpRequest, post_id: UUID) -> JsonResponse:
+        payload = self.parse_json()
         post = PostService.update_post(
             post_id=post_id,
             current_user=request.user,
@@ -105,8 +107,9 @@ def api_post_detail(request: HttpRequest, post_id: UUID) -> JsonResponse:
         )
         return JsonResponse(serialize_post_public(post))
 
-    PostService.delete_post(post_id=post_id, current_user=request.user)
-    return JsonResponse({"message": "Post deleted successfully"})
+    def delete(self, request: HttpRequest, post_id: UUID) -> JsonResponse:
+        PostService.delete_post(post_id=post_id, current_user=request.user)
+        return JsonResponse({"message": "Post deleted successfully"})
 
 
 # -----------------------------------------------------------------------------
@@ -114,70 +117,99 @@ def api_post_detail(request: HttpRequest, post_id: UUID) -> JsonResponse:
 # -----------------------------------------------------------------------------
 
 
-@login_required
-def post_list_view(request: HttpRequest) -> HttpResponse:
-    categories = list(Category.objects.all().order_by("name"))
-    selected_category = request.GET.get("category", "")
-    selected_status = request.GET.get("status", "")
-    query = request.GET.get("q", "").strip()
+class PostListView(LoginRequiredMixin, ListView):
+    template_name = "posts/list.html"
+    context_object_name = "posts"
 
-    category_uuid = None
-    if selected_category:
+    def get_queryset(self):
+        self.selected_category = self.request.GET.get("category", "")
+        self.selected_status = self.request.GET.get("status", "")
+        self.query = self.request.GET.get("q", "").strip()
+
+        category_uuid = None
+        if self.selected_category:
+            try:
+                category_uuid = UUID(self.selected_category)
+            except ValueError:
+                self.selected_category = ""
+
+        valid_status = (
+            self.selected_status
+            if self.selected_status in (PostStatus.DRAFT, PostStatus.PUBLISHED)
+            else None
+        )
+        posts, self.total_count = PostService.list_posts(
+            current_user=self.request.user,
+            category_id=category_uuid,
+            status=valid_status,
+            search=self.query or None,
+        )
+        return posts
+
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context.update(
+            {
+                "count": self.total_count,
+                "categories": list(Category.objects.all().order_by("name")),
+                "selected_category": self.selected_category,
+                "selected_status": self.selected_status,
+                "query": self.query,
+                "statuses": PostStatus.choices,
+            }
+        )
+        return context
+
+
+class PostDetailView(LoginRequiredMixin, DetailView):
+    template_name = "posts/detail.html"
+    context_object_name = "post"
+
+    def get(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponse:
         try:
-            category_uuid = UUID(selected_category)
-        except ValueError:
-            selected_category = ""
+            self.object = PostService.get_post(
+                post_id=kwargs["post_id"],
+                current_user=request.user,
+            )
+        except DomainError as exc:
+            messages.error(request, exc.detail)
+            return redirect("posts:list")
+        context = self.get_context_data(object=self.object)
+        return self.render_to_response(context)
 
-    posts, count = PostService.list_posts(
-        current_user=request.user,
-        category_id=category_uuid,
-        status=selected_status if selected_status in (PostStatus.DRAFT, PostStatus.PUBLISHED) else None,
-        search=query or None,
-    )
-    return render(
-        request,
-        "posts/list.html",
-        {
-            "posts": posts,
-            "count": count,
-            "categories": categories,
-            "selected_category": selected_category,
-            "selected_status": selected_status,
-            "query": query,
-            "statuses": PostStatus.choices,
-        },
-    )
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["paragraphs"] = extract_paragraphs(self.object.content)
+        context["can_manage"] = PostService.can_manage(self.object, self.request.user)
+        return context
 
 
-@login_required
-def post_detail_view(request: HttpRequest, post_id: UUID) -> HttpResponse:
-    try:
-        post = PostService.get_post(post_id=post_id, current_user=request.user)
-    except DomainError as exc:
-        messages.error(request, exc.detail)
-        return redirect("posts:list")
+class PostCreateView(LoginRequiredMixin, TemplateView):
+    template_name = "posts/form.html"
 
-    return render(
-        request,
-        "posts/detail.html",
-        {
-            "post": post,
-            "paragraphs": extract_paragraphs(post.content),
-            "can_manage": PostService.can_manage(post, request.user),
-        },
-    )
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context.setdefault(
+            "form_data",
+            {
+                "title": "",
+                "content": "",
+                "status": PostStatus.DRAFT,
+                "category_id": "",
+            },
+        )
+        context.update(
+            {
+                "categories": list(Category.objects.all().order_by("name")),
+                "statuses": PostStatus.choices,
+                "is_edit": False,
+            }
+        )
+        return context
 
-
-@login_required
-def post_create_view(request: HttpRequest) -> HttpResponse:
-    categories = list(Category.objects.all().order_by("name"))
-    form_data = {
-        "title": "",
-        "content": "",
-        "status": PostStatus.DRAFT,
-        "category_id": "",
-    }
-    if request.method == "POST":
+    def post(self, request: HttpRequest) -> HttpResponse:
         form_data = {
             "title": request.POST.get("title", ""),
             "content": request.POST.get("content", ""),
@@ -198,42 +230,60 @@ def post_create_view(request: HttpRequest) -> HttpResponse:
         except (DomainError, ValueError) as exc:
             detail = exc.detail if isinstance(exc, DomainError) else str(exc)
             messages.error(request, detail)
-
-    return render(
-        request,
-        "posts/form.html",
-        {
-            "form_data": form_data,
-            "categories": categories,
-            "statuses": PostStatus.choices,
-            "is_edit": False,
-        },
-    )
+        return self.render_to_response(self.get_context_data(form_data=form_data))
 
 
-@login_required
-def post_edit_view(request: HttpRequest, post_id: UUID) -> HttpResponse:
-    try:
-        post = PostService.get_post(post_id=post_id, current_user=request.user)
-        if not PostService.can_manage(post, request.user):
-            messages.error(request, "You do not have permission to edit this post.")
-            return redirect("posts:detail", post_id=post_id)
-    except DomainError as exc:
-        messages.error(request, exc.detail)
-        return redirect("posts:list")
+class PostUpdateView(LoginRequiredMixin, TemplateView):
+    template_name = "posts/form.html"
 
-    categories = list(Category.objects.all().order_by("name"))
-    form_data = {
-        "title": post.title,
-        "content": extract_text(post.content),
-        "status": post.status,
-        "category_id": str(post.category_id) if post.category_id else "",
-    }
-    if request.method == "POST":
+    def dispatch(
+        self, request: HttpRequest, *args: Any, **kwargs: Any
+    ) -> HttpResponse:
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
+        post_id = kwargs["post_id"]
+        try:
+            self.post_obj = PostService.get_post(
+                post_id=post_id, current_user=request.user
+            )
+            if not PostService.can_manage(self.post_obj, request.user):
+                messages.error(
+                    request, "You do not have permission to edit this post."
+                )
+                return redirect("posts:detail", post_id=post_id)
+        except DomainError as exc:
+            messages.error(request, exc.detail)
+            return redirect("posts:list")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
+        context = super().get_context_data(**kwargs)
+        context["post"] = self.post_obj
+        context.setdefault(
+            "form_data",
+            {
+                "title": self.post_obj.title,
+                "content": extract_text(self.post_obj.content),
+                "status": self.post_obj.status,
+                "category_id": (
+                    str(self.post_obj.category_id) if self.post_obj.category_id else ""
+                ),
+            },
+        )
+        context.update(
+            {
+                "categories": list(Category.objects.all().order_by("name")),
+                "statuses": PostStatus.choices,
+                "is_edit": True,
+            }
+        )
+        return context
+
+    def post(self, request: HttpRequest, post_id: UUID) -> HttpResponse:
         form_data = {
             "title": request.POST.get("title", ""),
             "content": request.POST.get("content", ""),
-            "status": request.POST.get("status", post.status),
+            "status": request.POST.get("status", self.post_obj.status),
             "category_id": request.POST.get("category_id", ""),
         }
         try:
@@ -251,27 +301,18 @@ def post_edit_view(request: HttpRequest, post_id: UUID) -> HttpResponse:
         except (DomainError, ValueError) as exc:
             detail = exc.detail if isinstance(exc, DomainError) else str(exc)
             messages.error(request, detail)
-
-    return render(
-        request,
-        "posts/form.html",
-        {
-            "post": post,
-            "form_data": form_data,
-            "categories": categories,
-            "statuses": PostStatus.choices,
-            "is_edit": True,
-        },
-    )
+        return self.render_to_response(self.get_context_data(form_data=form_data))
 
 
-@login_required
-def post_delete_view(request: HttpRequest, post_id: UUID) -> HttpResponse:
-    if request.method == "POST":
+class PostDeleteView(LoginRequiredMixin, View):
+    def get(self, request: HttpRequest, post_id: UUID) -> HttpResponse:
+        return redirect("posts:detail", post_id=post_id)
+
+    def post(self, request: HttpRequest, post_id: UUID) -> HttpResponse:
         try:
             PostService.delete_post(post_id=post_id, current_user=request.user)
             messages.success(request, "Post deleted successfully.")
             return redirect("posts:list")
         except DomainError as exc:
             messages.error(request, exc.detail)
-    return redirect("posts:detail", post_id=post_id)
+        return redirect("posts:detail", post_id=post_id)

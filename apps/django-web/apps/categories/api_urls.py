@@ -3,6 +3,10 @@ from django.urls import path
 from apps.categories import views
 
 urlpatterns = [
-    path("", views.api_category_list, name="api-category-list"),
-    path("<uuid:category_id>/", views.api_category_detail, name="api-category-detail"),
+    path("", views.CategoryListAPIView.as_view(), name="api-category-list"),
+    path(
+        "<uuid:category_id>/",
+        views.CategoryDetailAPIView.as_view(),
+        name="api-category-detail",
+    ),
 ]

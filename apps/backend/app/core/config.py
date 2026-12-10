@@ -12,16 +12,18 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+APP_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 ROOT_ENV_FILE = Path(__file__).resolve().parents[4] / ".env"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        # Use top level .env file regardless of current working directory
-        env_file=ROOT_ENV_FILE,
+        # Prefer app-local .env over top-level .env regardless of working directory
+        env_file=(ROOT_ENV_FILE, APP_ENV_FILE),
         env_ignore_empty=True,
         extra="ignore",
     )
+    BACKEND_PORT: int = 8000
     API_V1_STR: str = "/api/v1"
     SECRET_KEY: str
     # 60 minutes * 24 hours * 8 days = 8 days
