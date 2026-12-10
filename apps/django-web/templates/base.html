@@ -1,0 +1,19 @@
+{% load render_bundle from webpack_loader %}
+{% load static %}
+<!doctype html>
+<html lang="{{ LANGUAGE }}">
+  <head>
+    <meta charset="utf-8">
+    <title>{% block page_title %}{% endblock %}</title>
+    <meta name="description" content="{% block page_description %}{% endblock %}">
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <link rel="icon" href="{% static 'img/favicon.png' %}"/>
+    {% block page_extra_meta %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'bundles/tailwind.css' %}"/>
+    {% render_bundle 'main' 'css' %}
+  </head>
+  <body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+    {% block body %}{% endblock %}
+    {% render_bundle 'main' 'js' %}
+  </body>
+</html>

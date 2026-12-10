@@ -1,0 +1,67 @@
+{% extends 'registration/base.html' %}
+{% load i18n %}
+
+{% block page_title %}{% trans 'Log in' %} — Django Web{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold tracking-tight text-white">{% trans 'Sign in' %}</h1>
+  <p class="mt-1 text-sm text-slate-400">{% trans 'Enter your email and password to continue.' %}</p>
+</div>
+
+{% if form.errors %}
+  <div class="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+    {% trans "Your email and password didn't match. Please try again." %}
+  </div>
+{% endif %}
+
+<form method="post" action="." class="space-y-5">
+  {% csrf_token %}
+
+  <div>
+    <label for="{{ form.username.id_for_label }}" class="block text-sm font-medium text-slate-300">
+      {% trans 'Email' %}
+    </label>
+    <input
+      type="email"
+      name="{{ form.username.html_name }}"
+      id="{{ form.username.id_for_label }}"
+      value="{{ form.username.value|default:'' }}"
+      required
+      autofocus
+      autocomplete="email"
+      placeholder="you@example.com"
+      class="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30"
+    />
+  </div>
+
+  <div>
+    <div class="flex items-center justify-between">
+      <label for="{{ form.password.id_for_label }}" class="block text-sm font-medium text-slate-300">
+        {% trans 'Password' %}
+      </label>
+      <a href="{% url 'password_reset' %}" class="text-xs font-medium text-indigo-400 transition hover:text-indigo-300">
+        {% trans "Forgot password?" %}
+      </a>
+    </div>
+    <input
+      type="password"
+      name="{{ form.password.html_name }}"
+      id="{{ form.password.id_for_label }}"
+      required
+      autocomplete="current-password"
+      placeholder="••••••••"
+      class="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30"
+    />
+  </div>
+
+  <input type="hidden" name="next" value="{{ next }}" />
+
+  <button
+    type="submit"
+    class="w-full cursor-pointer rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/25 transition hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+  >
+    {% trans 'Log in' %}
+  </button>
+</form>
+{% endblock %}
