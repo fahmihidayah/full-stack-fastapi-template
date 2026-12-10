@@ -1,6 +1,8 @@
 import os
 
 import environ
+from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
 
 env = environ.Env()
 root_path = environ.Path(__file__) - 2
@@ -86,7 +88,7 @@ DATABASES = {"default": DJANGO_DATABASE_URL}
 # -----------------------------------------------------------------------------
 INSTALLED_APPS = [
     # Unfold Admin (must be before django.contrib.admin / CustomAdminConfig)
-    "unfold",
+    "unfold.apps.BasicAppConfig",
     "unfold.contrib.filters",
     "unfold.contrib.forms",
     # First party
@@ -117,6 +119,66 @@ UNFOLD = {
     "SITE_URL": "/",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": _("Content"),
+                "separator": True,
+                "items": [
+                    {
+                        "title": _("Posts"),
+                        "icon": "article",
+                        "link": reverse_lazy("admin:posts_post_changelist"),
+                        "permission": lambda request: request.user.has_module_perms(
+                            "posts"
+                        ),
+                    },
+                    {
+                        "title": _("Categories"),
+                        "icon": "category",
+                        "link": reverse_lazy("admin:categories_category_changelist"),
+                        "permission": lambda request: request.user.has_module_perms(
+                            "categories"
+                        ),
+                    },
+                    {
+                        "title": _("Media"),
+                        "icon": "perm_media",
+                        "link": reverse_lazy("admin:media_media_changelist"),
+                        "permission": lambda request: request.user.has_module_perms(
+                            "media"
+                        ),
+                    },
+                ],
+            },
+            {
+                "title": _("Users"),
+                "separator": True,
+                "items": [
+                    {
+                        "title": _("Users"),
+                        "icon": "person",
+                        "link": reverse_lazy("admin:users_user_changelist"),
+                        "permission": lambda request: (
+                            request.user.has_perm("users.view_user")
+                            or request.user.has_perm("users.change_user")
+                        ),
+                    },
+                    {
+                        "title": _("Groups"),
+                        "icon": "group",
+                        "link": reverse_lazy("admin:users_group_changelist"),
+                        "permission": lambda request: (
+                            request.user.has_perm("users.view_group")
+                            or request.user.has_perm("users.change_group")
+                        ),
+                    },
+                ],
+            },
+        ],
+    },
 }
 
 # -----------------------------------------------------------------------------
