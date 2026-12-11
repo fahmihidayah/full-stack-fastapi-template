@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "outputs": ["../backend/app/frontend/**"]
+      "outputs": ["../backend-fastapi/app/frontend/**"]
     }
   }
 }

@@ -30,9 +30,9 @@ jobs:
       - name: Install frontend dependencies
         run: bun ci
       - name: Build frontend
-        run: bun run --filter frontend build
+        run: bun run --filter frontend-tanstack build
         env:
-          # Override frontend/.env so the deployed frontend uses the same origin as the API
+          # Override apps/frontend-tanstack/.env so the deployed frontend uses the same origin as the API
           VITE_API_URL: ""
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.3.2
@@ -40,7 +40,7 @@ jobs:
           version: "latest-known"
       - name: Prepare database
         run: uv run bash scripts/prestart.sh
-        working-directory: backend
+        working-directory: apps/backend-fastapi
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           PROJECT_NAME: ${{ vars.PROJECT_NAME }}

@@ -10,10 +10,10 @@ ENV PATH="/root/.bun/bin:$PATH"
 
 COPY package.json bun.lock /app/
 
-COPY frontend/package.json /app/frontend/
+COPY apps/frontend-tanstack/package.json /app/apps/frontend-tanstack/
 
-WORKDIR /app/frontend
+WORKDIR /app/apps/frontend-tanstack
 
 RUN bun install
 
-COPY ./frontend /app/frontend
+COPY ./apps/frontend-tanstack /app/apps/frontend-tanstack

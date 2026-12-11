@@ -2,10 +2,10 @@
 !.vscode/extensions.json
 node_modules/
 .turbo/
-apps/backend/app/frontend/
+apps/backend-fastapi/app/frontend/
 /test-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
 packages/react-email/.react-email
-apps/backend/uploads/
+apps/backend-fastapi/uploads/

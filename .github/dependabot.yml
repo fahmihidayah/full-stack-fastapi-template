@@ -50,8 +50,8 @@ updates:
   # Docker
   - package-ecosystem: docker
     directories:
-      - /backend
-      - /frontend
+      - /apps/backend-fastapi
+      - /apps/frontend-tanstack
     schedule:
       interval: "monthly"
     cooldown:

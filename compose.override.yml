@@ -36,7 +36,7 @@ services:
       - "8000:8000"
     build:
       context: .
-      dockerfile: apps/backend/Dockerfile
+      dockerfile: apps/backend-fastapi/Dockerfile
     # command: sleep infinity  # Infinite loop to keep container alive doing nothing
     command:
       - fastapi
@@ -45,23 +45,23 @@ services:
       - "0.0.0.0"
     develop:
       watch:
-        - path: ./apps/backend
+        - path: ./apps/backend-fastapi
           action: sync
-          target: /app/apps/backend
+          target: /app/apps/backend-fastapi
           ignore:
             - .venv
-        - path: ./apps/backend/pyproject.toml
+        - path: ./apps/backend-fastapi/pyproject.toml
           action: rebuild
-        - path: ./apps/frontend
+        - path: ./apps/frontend-tanstack
           action: rebuild
           ignore:
-            - ./apps/frontend/node_modules
-            - ./apps/frontend/dist
-            - ./apps/frontend/blob-report
-            - ./apps/frontend/test-results
+            - ./apps/frontend-tanstack/node_modules
+            - ./apps/frontend-tanstack/dist
+            - ./apps/frontend-tanstack/blob-report
+            - ./apps/frontend-tanstack/test-results
     # TODO: remove once coverage is done locally
     volumes:
-      - ./apps/backend/htmlcov:/app/apps/backend/htmlcov
+      - ./apps/backend-fastapi/htmlcov:/app/apps/backend-fastapi/htmlcov
     environment:
       FASTAPI_ENV: "development"
       SMTP_HOST: "mailpit"
@@ -77,7 +77,7 @@ services:
   playwright:
     build:
       context: .
-      dockerfile: apps/frontend/Dockerfile.playwright
+      dockerfile: apps/frontend-tanstack/Dockerfile.playwright
       args:
         - NODE_ENV=production
     ipc: host
@@ -94,7 +94,7 @@ services:
       - PLAYWRIGHT_HTML_HOST=0.0.0.0
       - CI=${CI:-}
     volumes:
-      - ./apps/frontend/blob-report:/app/apps/frontend/blob-report
-      - ./apps/frontend/test-results:/app/apps/frontend/test-results
+      - ./apps/frontend-tanstack/blob-report:/app/apps/frontend-tanstack/blob-report
+      - ./apps/frontend-tanstack/test-results:/app/apps/frontend-tanstack/test-results
     ports:
       - 9323:9323

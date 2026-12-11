@@ -1,4 +1,4 @@
-# Frontend Agent Guide (`apps/frontend`)
+# Frontend Agent Guide (`apps/frontend-tanstack`)
 
 Full-stack SSR app built with **TanStack Start v1.170 (Vite 8)**, React 19, TanStack Router, TanStack Query, Zod v4, Tailwind CSS v4, Shadcn/Radix UI, Paraglide i18n, and Biome.
 
@@ -85,7 +85,7 @@ export const somethingQueryOptions = () =>
 
 ## Verification
 
-Run inside `apps/frontend` before finishing changes:
+Run inside `apps/frontend-tanstack` before finishing changes:
 
 ```bash
 bun run lint   # Biome check & format

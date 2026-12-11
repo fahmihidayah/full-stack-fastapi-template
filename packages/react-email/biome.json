@@ -1,5 +1,5 @@
 {
-  "extends": ["../../apps/frontend/biome.json"],
+  "extends": ["../../apps/frontend-tanstack/biome.json"],
   "files": {
     "includes": ["!**/.react-email/**/*", "!**/node_modules/**/*"]
   }

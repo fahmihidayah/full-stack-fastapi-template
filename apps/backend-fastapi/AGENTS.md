@@ -1,4 +1,4 @@
-# Backend Agent Guide (`apps/backend`)
+# Backend Agent Guide (`apps/backend-fastapi`)
 
 FastAPI API service built with **Python 3.14**, **FastAPI**, **SQLModel**, **PostgreSQL (`psycopg`)**, **Alembic**, **Pydantic v2**, **PyJWT**, **pwdlib (Argon2id/Bcrypt)**, and **uv / Ruff / mypy / ty**.
 
@@ -72,7 +72,7 @@ app/
 
 ## Verification
 
-Run inside `apps/backend` before finishing changes:
+Run inside `apps/backend-fastapi` before finishing changes:
 
 ```bash
 uv run bash scripts/lint.sh   # mypy app + ty check app + ruff check + ruff format --check

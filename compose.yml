@@ -84,7 +84,7 @@ services:
 
     build:
       context: .
-      dockerfile: apps/backend/Dockerfile
+      dockerfile: apps/backend-fastapi/Dockerfile
     labels:
       # Enable Traefik for this service
       - traefik.enable=true

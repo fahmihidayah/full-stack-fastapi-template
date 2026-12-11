@@ -3,13 +3,13 @@ FROM oven/bun:1 AS frontend-build
 WORKDIR /app
 
 COPY package.json bun.lock /app/
-COPY apps/frontend/package.json /app/apps/frontend/
+COPY apps/frontend-tanstack/package.json /app/apps/frontend-tanstack/
 
-WORKDIR /app/apps/frontend
+WORKDIR /app/apps/frontend-tanstack
 
 RUN bun install
 
-COPY ./apps/frontend /app/apps/frontend
+COPY ./apps/frontend-tanstack /app/apps/frontend-tanstack
 
 ARG VITE_API_URL=
 
@@ -45,13 +45,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --no-install-workspace --package app
 
-COPY ./apps/backend/scripts /app/apps/backend/scripts
+COPY ./apps/backend-fastapi/scripts /app/apps/backend-fastapi/scripts
 
-COPY ./apps/backend/pyproject.toml ./apps/backend/alembic.ini /app/apps/backend/
+COPY ./apps/backend-fastapi/pyproject.toml ./apps/backend-fastapi/alembic.ini /app/apps/backend-fastapi/
 
-COPY ./apps/backend/app /app/apps/backend/app
+COPY ./apps/backend-fastapi/app /app/apps/backend-fastapi/app
 
-COPY --from=frontend-build /app/apps/backend/app/frontend /app/apps/backend/app/frontend
+COPY --from=frontend-build /app/apps/backend-fastapi/app/frontend /app/apps/backend-fastapi/app/frontend
 
 # Sync the project
 # Ref: https://docs.astral.sh/uv/guides/integration/docker/#intermediate-layers
@@ -60,6 +60,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --frozen --package app
 
-WORKDIR /app/apps/backend/
+WORKDIR /app/apps/backend-fastapi/
 
 CMD ["fastapi", "run", "--workers", "4"]

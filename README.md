@@ -62,8 +62,8 @@ This project is organized as a **Turborepo** monorepo:
 ```text
 .
 ├── apps/
-│   ├── backend/          # FastAPI backend, SQLModel models, Alembic migrations, pytest suite
-│   └── frontend/         # React + TypeScript + Vite frontend, Playwright E2E tests
+│   ├── backend-fastapi/  # FastAPI backend, SQLModel models, Alembic migrations, pytest suite
+│   └── frontend-tanstack/# React + TypeScript + Vite frontend, Playwright E2E tests
 ├── packages/
 │   └── react-email/      # React Email templates (workspace package: "emails")
 ├── scripts/              # Shared helper scripts (OpenAPI client generation, local test runners)
@@ -102,7 +102,7 @@ This project is organized as a **Turborepo** monorepo:
    ```bash
    bun run prestart
    # or directly with uv:
-   uv run bash apps/backend/scripts/prestart.sh
+   uv run bash apps/backend-fastapi/scripts/prestart.sh
    ```
 
 4. **Start development servers** (runs both FastAPI on `http://127.0.0.1:8000` and Vite on `http://localhost:5173`):
@@ -123,16 +123,16 @@ This project is organized as a **Turborepo** monorepo:
 | `bun run test:frontend` | Run frontend Playwright E2E tests |
 | `bun run sync` | Alias for `uv sync` |
 | `bun run email:dev` | Start React Email preview server (`:3333`) |
-| `bun run email:export` | Export React Email templates to `apps/backend/app/email-templates` |
+| `bun run email:export` | Export React Email templates to `apps/backend-fastapi/app/email-templates` |
 | `bun run generate-client` | Regenerate the frontend TypeScript API client from OpenAPI |
 
 ## Backend Development
 
-Backend docs: [apps/backend/README.md](./apps/backend/README.md).
+Backend docs: [apps/backend-fastapi/README.md](./apps/backend-fastapi/README.md).
 
 ## Frontend Development
 
-Frontend docs: [apps/frontend/README.md](./apps/frontend/README.md).
+Frontend docs: [apps/frontend-tanstack/README.md](./apps/frontend-tanstack/README.md).
 
 ## Deployment
 

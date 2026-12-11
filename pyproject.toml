@@ -10,18 +10,18 @@ github-actions = [
 ]
 
 [tool.uv.workspace]
-members = ["apps/backend"]
+members = ["apps/backend-fastapi"]
 
 [tool.typos.files]
 extend-exclude = [
     "img/",
     "uv.lock",
     "bun.lock",
-    "apps/backend/coverage/",
-    "apps/backend/htmlcov/",
-    "apps/backend/app/frontend/",
-    "apps/frontend/dist/",
-    "apps/frontend/public/assets/images/",
+    "apps/backend-fastapi/coverage/",
+    "apps/backend-fastapi/htmlcov/",
+    "apps/backend-fastapi/app/frontend/",
+    "apps/frontend-tanstack/dist/",
+    "apps/frontend-tanstack/public/assets/images/",
 ]
 
 [tool.typos.default]

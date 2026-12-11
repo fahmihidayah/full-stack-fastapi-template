@@ -34,10 +34,10 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: coverage-html
-          path: backend/htmlcov
+          path: apps/backend-fastapi/htmlcov
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
-      - run: uv run smokeshow upload backend/htmlcov
+      - run: uv run smokeshow upload apps/backend-fastapi/htmlcov
         env:
           SMOKESHOW_GITHUB_STATUS_DESCRIPTION: Coverage {coverage-percentage}
           SMOKESHOW_GITHUB_COVERAGE_THRESHOLD: 90

@@ -29,17 +29,17 @@ jobs:
       - run: docker compose up -d --wait db mailpit
       - name: Migrate DB
         run: uv run bash scripts/prestart.sh
-        working-directory: backend
+        working-directory: apps/backend-fastapi
       - name: Run tests
         run: uv run bash scripts/tests-start.sh "Coverage for ${{ github.sha }}"
-        working-directory: backend
+        working-directory: apps/backend-fastapi
       - run: docker compose down -v --remove-orphans
       - name: Store coverage files
         uses: actions/upload-artifact@v7.0.2
         with:
           name: coverage-html
-          path: backend/htmlcov
+          path: apps/backend-fastapi/htmlcov
           include-hidden-files: true
       - name: Coverage report
         run: uv run coverage report --fail-under=90
-        working-directory: backend
+        working-directory: apps/backend-fastapi

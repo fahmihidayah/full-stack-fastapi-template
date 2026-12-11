@@ -1,10 +1,10 @@
 .git
 **/__pycache__
 **/.venv
-backend/htmlcov
-frontend/blob-report
-frontend/dist
-frontend/node_modules
-frontend/playwright-report
-frontend/test-results
+apps/backend-fastapi/htmlcov
+apps/frontend-tanstack/blob-report
+apps/frontend-tanstack/dist
+apps/frontend-tanstack/node_modules
+apps/frontend-tanstack/playwright-report
+apps/frontend-tanstack/test-results
 node_modules

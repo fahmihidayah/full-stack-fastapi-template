@@ -1,2 +1,2 @@
 .env
-!apps/backend/app/frontend/
+!apps/backend-fastapi/app/frontend/
