@@ -16,7 +16,7 @@ app/
 │   ├── exceptions.py        # Domain AppError hierarchy mapped to HTTP responses in main.py
 │   ├── schemas.py           # Shared schemas (Message) & get_datetime_utc()
 │   └── security.py          # JWT (access & password_reset with type claim) & password hashing
-├── <feature>/               # Domain vertical slices (e.g. user/, item/, media/, email/)
+├── <feature>/               # Domain vertical slices (e.g. user/, category/, post/, media/, email/)
 │   ├── model.py             # SQLModel table + *Base, *Create, *Update, *Public, *ListPublic
 │   ├── repository.py        # Data-access layer (SQLModel queries only)
 │   ├── service.py           # Business logic, authorization, orchestration
@@ -26,7 +26,7 @@ app/
     └── versions/            # Database migrations
 ```
 
-- **Reference modules:** Use `app/item/` as the canonical CRUD template and `app/media/` for file upload/streaming, storage backends, and MIME hardening.
+- **Reference modules:** Use `app/category/` or `app/post/` as the canonical CRUD template and `app/media/` for file upload/streaming, storage backends, and MIME hardening.
 - **Layer direction:** `controller.py` → `service.py` → `repository.py` → `model.py`. Do not call `session` directly from controllers or services (always go through the repository).
 
 ---
@@ -44,7 +44,7 @@ app/
 3. **FastAPI controller conventions:**
    - Define `prefix` and `tags` on the `APIRouter` itself (never omit `tags` — OpenAPI operation IDs use `route.tags[0]`).
    - Use `Annotated[..., Depends(...)]` aliases (`SessionDep`, `CurrentUser`, `*ServiceDep`) and bounded pagination (`skip: SkipParam = 0, limit: LimitParam = 100`).
-   - Prefer concrete return types (`-> ItemsPublic`, `-> Message`); use `response_model=...` only when filtering an ORM model to a public schema (e.g., `User` → `UserPublic`).
+   - Prefer concrete return types (`-> CategoriesPublic`, `-> Message`); use `response_model=...` only when filtering an ORM model to a public schema (e.g., `User` → `UserPublic`).
    - Use sync `def` endpoints for blocking DB/storage/SMTP work (FastAPI runs them in a threadpool); use `async def` only when all awaited I/O is non-blocking.
    - Offload non-critical side effects (e.g., sending emails) to `BackgroundTasks`.
 4. **Security & resource limits:**

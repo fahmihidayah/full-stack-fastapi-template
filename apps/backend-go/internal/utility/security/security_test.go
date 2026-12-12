@@ -81,11 +81,18 @@ func TestJWTCreateVerifyAndTypeConfusion(t *testing.T) {
 }
 
 func TestConfigValidateSecrets(t *testing.T) {
-	cfg := config.Auth{SecretKey: "changethis", FirstSuperuserPassword: "changethis"}
+	cfg := config.Auth{SecretKey: "changethis"}
 	assert.NoError(t, cfg.ValidateSecrets("development", "password"))
 	assert.Error(t, cfg.ValidateSecrets("production", "password"))
 
-	strong := config.Auth{SecretKey: "very-strong-secret", FirstSuperuserPassword: "strong-admin-password"}
+	strong := config.Auth{SecretKey: "very-strong-secret"}
 	assert.NoError(t, strong.ValidateSecrets("production", "strong-db-pass"))
 	assert.Error(t, strong.ValidateSecrets("production", "password"))
+
+	weakAdmin := config.Admin{Email: "admin@example.com", Password: "changethis"}
+	assert.NoError(t, weakAdmin.ValidateSecrets("development"))
+	assert.Error(t, weakAdmin.ValidateSecrets("production"))
+
+	strongAdmin := config.Admin{Email: "admin@example.com", Password: "strong-admin-password"}
+	assert.NoError(t, strongAdmin.ValidateSecrets("production"))
 }

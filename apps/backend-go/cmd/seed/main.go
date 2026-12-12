@@ -16,14 +16,14 @@ func main() {
 	store := db.NewSqlx(cfg.Database)
 	defer store.Close()
 
-	seeder := database.Seeder(store.DB, cfg.Auth)
+	seeder := database.Seeder(store.DB, cfg.Admin)
 	created, err := seeder.SeedSuperuser(context.Background())
 	if err != nil {
 		log.Fatalf("seeding failed: %v", err)
 	}
 	if created {
-		fmt.Printf("superuser seeded: %s\n", cfg.Auth.FirstSuperuser)
+		fmt.Printf("admin account seeded: %s\n", cfg.Admin.Email)
 	} else {
-		fmt.Printf("superuser already exists: %s (skipped)\n", cfg.Auth.FirstSuperuser)
+		fmt.Printf("admin account already exists: %s (skipped)\n", cfg.Admin.Email)
 	}
 }

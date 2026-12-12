@@ -106,6 +106,9 @@ func (s *Server) Init() {
 	if err := s.cfg.Auth.ValidateSecrets(s.cfg.API.Env, s.cfg.Database.Pass); err != nil {
 		log.Fatalln(err)
 	}
+	if err := s.cfg.Admin.ValidateSecrets(s.cfg.API.Env); err != nil {
+		log.Fatalln(err)
+	}
 	s.setCors()
 	s.newOpenTelemetry()
 	s.newRedis()

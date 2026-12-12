@@ -15,24 +15,27 @@ import (
 // Seed provides idempotent initial-data seeding for the database.
 type Seed struct {
 	DB  *sql.DB
-	Cfg config.Auth
+	Cfg config.Admin
 }
 
-// Seeder constructs a Seed runner with the given database and auth config.
-func Seeder(db *sql.DB, cfg config.Auth) *Seed {
+// Seeder constructs a Seed runner with the given database and admin config.
+func Seeder(db *sql.DB, cfg config.Admin) *Seed {
 	return &Seed{
 		DB:  db,
 		Cfg: cfg,
 	}
 }
 
-// SeedSuperuser idempotently creates the configured initial superuser if it does not exist.
+// SeedSuperuser idempotently creates the configured initial admin account if it does not exist.
 // Returns created=true if a new superuser row was inserted, or created=false if it already existed.
 func (m *Seed) SeedSuperuser(ctx context.Context) (bool, error) {
-	email := strings.TrimSpace(strings.ToLower(m.Cfg.FirstSuperuser))
-	password := m.Cfg.FirstSuperuserPassword
+	email := strings.TrimSpace(strings.ToLower(m.Cfg.Email))
+	password := m.Cfg.Password
 	if email == "" || password == "" {
-		return false, errors.New("AUTH_FIRST_SUPERUSER and AUTH_FIRST_SUPERUSER_PASSWORD must be configured")
+		return false, errors.New("ADMIN_EMAIL and ADMIN_PASSWORD must be configured")
+	}
+	if !strings.Contains(email, "@") {
+		return false, errors.New("ADMIN_EMAIL must be a valid email address")
 	}
 
 	var exists bool

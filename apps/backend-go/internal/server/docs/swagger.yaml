@@ -1,5 +1,28 @@
 basePath: /
 definitions:
+  authentication.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  authentication.RegisterRequest:
+    properties:
+      email:
+        type: string
+      first_name:
+        type: string
+      last_name:
+        type: string
+      password:
+        type: string
+    type: object
+  authentication.RespondCsrf:
+    properties:
+      csrf_token:
+        type: string
+    type: object
   author.Book:
     properties:
       description:
@@ -119,6 +142,46 @@ definitions:
     - published_date
     - title
     type: object
+  category.CategoriesPublic:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/category.Category'
+        type: array
+    type: object
+  category.Category:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
+  category.CreateRequest:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
+  category.UpdateRequest:
+    properties:
+      description:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
   gen.Author:
     properties:
       edges:
@@ -177,6 +240,164 @@ definitions:
           $ref: '#/definitions/gen.Author'
         type: array
     type: object
+  media.MediaListPublic:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/media.MediaPublic'
+        type: array
+    type: object
+  media.MediaPublic:
+    properties:
+      alt_text:
+        type: string
+      content_type:
+        type: string
+      created_at:
+        type: string
+      filename:
+        type: string
+      height:
+        type: integer
+      id:
+        type: string
+      original_filename:
+        type: string
+      owner_id:
+        type: integer
+      size:
+        type: integer
+      storage_backend:
+        type: string
+      storage_key:
+        type: string
+      url:
+        type: string
+      width:
+        type: integer
+    type: object
+  media.UpdateRequest:
+    properties:
+      alt_text:
+        type: string
+      filename:
+        type: string
+    type: object
+  post.CreateRequest:
+    properties:
+      category_id:
+        type: string
+      content:
+        type: string
+      status:
+        $ref: '#/definitions/post.Status'
+      title:
+        type: string
+    type: object
+  post.PostAuthor:
+    properties:
+      id:
+        type: integer
+      name:
+        type: string
+    type: object
+  post.PostCategory:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      slug:
+        type: string
+    type: object
+  post.PostPublic:
+    properties:
+      author:
+        $ref: '#/definitions/post.PostAuthor'
+      author_id:
+        type: integer
+      category:
+        $ref: '#/definitions/post.PostCategory'
+      category_id:
+        type: string
+      content:
+        type: string
+      created_at:
+        type: string
+      excerpt:
+        type: string
+      id:
+        type: string
+      published_at:
+        type: string
+      reading_time:
+        type: integer
+      status:
+        $ref: '#/definitions/post.Status'
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  post.PostSummary:
+    properties:
+      author:
+        $ref: '#/definitions/post.PostAuthor'
+      author_id:
+        type: integer
+      category:
+        $ref: '#/definitions/post.PostCategory'
+      category_id:
+        type: string
+      created_at:
+        type: string
+      excerpt:
+        type: string
+      id:
+        type: string
+      published_at:
+        type: string
+      reading_time:
+        type: integer
+      status:
+        $ref: '#/definitions/post.Status'
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  post.PostsPublic:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/post.PostSummary'
+        type: array
+    type: object
+  post.Status:
+    enum:
+    - draft
+    - published
+    type: string
+    x-enum-varnames:
+    - StatusDraft
+    - StatusPublished
+  post.UpdateRequest:
+    properties:
+      category_id:
+        type: string
+      clear_category:
+        type: boolean
+      content:
+        type: string
+      status:
+        $ref: '#/definitions/post.Status'
+      title:
+        type: string
+    type: object
   respond.Meta:
     properties:
       size:
@@ -189,6 +410,102 @@ definitions:
       data: {}
       meta:
         $ref: '#/definitions/respond.Meta'
+    type: object
+  user.CreateRequest:
+    properties:
+      email:
+        type: string
+      full_name:
+        type: string
+      is_active:
+        type: boolean
+      is_superuser:
+        type: boolean
+      password:
+        type: string
+    type: object
+  user.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+      username:
+        type: string
+    type: object
+  user.RegisterRequest:
+    properties:
+      email:
+        type: string
+      full_name:
+        type: string
+      password:
+        type: string
+    type: object
+  user.ResetPasswordRequest:
+    properties:
+      new_password:
+        type: string
+      token:
+        type: string
+    type: object
+  user.Token:
+    properties:
+      access_token:
+        type: string
+      token_type:
+        type: string
+    type: object
+  user.UpdateMeRequest:
+    properties:
+      email:
+        type: string
+      full_name:
+        type: string
+    type: object
+  user.UpdatePasswordRequest:
+    properties:
+      current_password:
+        type: string
+      new_password:
+        type: string
+    type: object
+  user.UpdateUserRequest:
+    properties:
+      email:
+        type: string
+      full_name:
+        type: string
+      is_active:
+        type: boolean
+      is_superuser:
+        type: boolean
+      password:
+        type: string
+    type: object
+  user.UserPublic:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      full_name:
+        type: string
+      id:
+        type: integer
+      is_active:
+        type: boolean
+      is_superuser:
+        type: boolean
+    type: object
+  user.UsersPublic:
+    properties:
+      count:
+        type: integer
+      data:
+        items:
+          $ref: '#/definitions/user.UserPublic'
+        type: array
     type: object
 host: localhost:3080
 info:
@@ -500,4 +817,1500 @@ paths:
           schema:
             type: string
       summary: Update a Book
+  /api/v1/categories:
+    get:
+      description: Retrieve a paginated list of categories.
+      parameters:
+      - default: 0
+        description: Number of records to skip
+        in: query
+        name: skip
+        type: integer
+      - default: 100
+        description: Maximum number of records to return
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/category.CategoriesPublic'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List categories
+      tags:
+      - Categories
+    post:
+      consumes:
+      - application/json
+      description: Create a new category (superuser only).
+      parameters:
+      - description: Category creation payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/category.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/category.Category'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create category
+      tags:
+      - Categories
+  /api/v1/categories/{id}:
+    delete:
+      description: Delete a category by UUID (superuser only).
+      parameters:
+      - description: Category UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete category
+      tags:
+      - Categories
+    get:
+      description: Retrieve a category by UUID.
+      parameters:
+      - description: Category UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/category.Category'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get category
+      tags:
+      - Categories
+    put:
+      consumes:
+      - application/json
+      description: Update a category by UUID (superuser only).
+      parameters:
+      - description: Category UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Category update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/category.UpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/category.Category'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update category
+      tags:
+      - Categories
+  /api/v1/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate with email and password and start a cookie session.
+      parameters:
+      - description: Login payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/authentication.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+      summary: Session login
+      tags:
+      - Session Auth
+  /api/v1/login/access-token:
+    post:
+      consumes:
+      - application/json
+      - application/x-www-form-urlencoded
+      description: Authenticate with email/username and password (JSON or form-urlencoded)
+        to obtain a Bearer JWT access token.
+      parameters:
+      - description: Login credentials
+        in: body
+        name: credentials
+        required: true
+        schema:
+          $ref: '#/definitions/user.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.Token'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: Too Many Requests
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Login for access token
+      tags:
+      - Login
+  /api/v1/login/test-token:
+    post:
+      description: Verify the Bearer JWT access token and return the authenticated
+        user.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Test access token
+      tags:
+      - Login
+  /api/v1/logout:
+    post:
+      description: Destroy the active cookie session.
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Bad Request
+      summary: Session logout
+      tags:
+      - Session Auth
+  /api/v1/media:
+    get:
+      description: Retrieve a paginated list of media records.
+      parameters:
+      - description: Filter by MIME type prefix (e.g. image/)
+        in: query
+        name: content_type_prefix
+        type: string
+      - default: 0
+        description: Number of records to skip
+        in: query
+        name: skip
+        type: integer
+      - default: 100
+        description: Maximum number of records to return
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/media.MediaListPublic'
+      summary: List media
+      tags:
+      - Media
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload a file using multipart/form-data.
+      parameters:
+      - description: File to upload
+        in: formData
+        name: file
+        required: true
+        type: file
+      - description: Optional alt text (max 255 chars)
+        in: formData
+        name: alt_text
+        type: string
+      - description: Convert uploaded image to WebP
+        in: formData
+        name: convert_to_webp
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/media.MediaPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "413":
+          description: Request Entity Too Large
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Upload media
+      tags:
+      - Media
+  /api/v1/media/{id}:
+    delete:
+      description: Delete a media item by UUID (owner or superuser).
+      parameters:
+      - description: Media UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete media
+      tags:
+      - Media
+    get:
+      description: Retrieve metadata for a media item by UUID.
+      parameters:
+      - description: Media UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/media.MediaPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get media metadata
+      tags:
+      - Media
+    patch:
+      consumes:
+      - application/json
+      description: Update filename or alt_text of a media item (owner or superuser).
+      parameters:
+      - description: Media UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Media update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/media.UpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/media.MediaPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update media metadata
+      tags:
+      - Media
+  /api/v1/media/{id}/convert-webp:
+    post:
+      description: Convert an existing stored image to WebP format (owner or superuser).
+      parameters:
+      - description: Media UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/media.MediaPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Convert media to WebP
+      tags:
+      - Media
+  /api/v1/media/{id}/file:
+    get:
+      description: Download or view the raw media file by UUID.
+      parameters:
+      - description: Media UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Download media file
+      tags:
+      - Media
+  /api/v1/password-recovery-html-content/{email}:
+    post:
+      description: Generate and return the HTML content of the password recovery email
+        (superuser only).
+      parameters:
+      - description: User email address
+        in: path
+        name: email
+        required: true
+        type: string
+      produces:
+      - text/html
+      responses:
+        "200":
+          description: Rendered HTML email
+          schema:
+            type: string
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Preview password recovery email HTML
+      tags:
+      - Login
+  /api/v1/password-recovery/{email}:
+    post:
+      description: Send a password recovery email if the email address is registered.
+      parameters:
+      - description: User email address
+        in: path
+        name: email
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "429":
+          description: Too Many Requests
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Forgot password (password recovery)
+      tags:
+      - Login
+  /api/v1/posts:
+    get:
+      description: Retrieve a paginated list of posts. Anonymous callers see published
+        posts; authenticated callers also see their own drafts (superusers see all).
+      parameters:
+      - description: Search query
+        in: query
+        name: q
+        type: string
+      - description: Filter by category UUID
+        in: query
+        name: category_id
+        type: string
+      - description: Filter by status (draft or published)
+        enum:
+        - draft
+        - published
+        in: query
+        name: status
+        type: string
+      - description: Filter by author ID
+        in: query
+        name: author_id
+        type: integer
+      - default: 0
+        description: Number of records to skip
+        in: query
+        name: skip
+        type: integer
+      - default: 100
+        description: Maximum number of records to return
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/post.PostsPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List posts
+      tags:
+      - Posts
+    post:
+      consumes:
+      - application/json
+      description: Create a new post authored by the authenticated user.
+      parameters:
+      - description: Post creation payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/post.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/post.PostPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create post
+      tags:
+      - Posts
+  /api/v1/posts/{id}:
+    delete:
+      description: Delete a post (author or superuser).
+      parameters:
+      - description: Post UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete post
+      tags:
+      - Posts
+    get:
+      description: Retrieve a single post with full content by UUID.
+      parameters:
+      - description: Post UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/post.PostPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get post
+      tags:
+      - Posts
+    patch:
+      consumes:
+      - application/json
+      description: Update a post (author or superuser).
+      parameters:
+      - description: Post UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Post update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/post.UpdateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/post.PostPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update post
+      tags:
+      - Posts
+  /api/v1/register:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user account for cookie-based session authentication.
+      parameters:
+      - description: Registration payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/authentication.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Session register
+      tags:
+      - Session Auth
+  /api/v1/reset-password:
+    post:
+      consumes:
+      - application/json
+      description: Reset user password with a valid password recovery token.
+      parameters:
+      - description: Reset password payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/user.ResetPasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Reset password
+      tags:
+      - Login
+  /api/v1/restricted:
+    get:
+      description: Verify cookie session authentication.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+      summary: Session protected endpoint
+      tags:
+      - Session Auth
+  /api/v1/restricted/csrf:
+    get:
+      description: Generate and store a new CSRF token for the active session.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/authentication.RespondCsrf'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: Internal Server Error
+      summary: Generate CSRF token
+      tags:
+      - Session Auth
+  /api/v1/restricted/logout/{userID}:
+    post:
+      description: Force-logout a user by ID (super admin session only).
+      parameters:
+      - description: Target User ID
+        in: path
+        name: userID
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+        "403":
+          description: Forbidden
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Force logout user
+      tags:
+      - Session Auth
+  /api/v1/restricted/me:
+    get:
+      description: Return the user ID stored in the active session.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "401":
+          description: Unauthorized
+      summary: Session current user
+      tags:
+      - Session Auth
+  /api/v1/users:
+    get:
+      description: Retrieve a paginated list of users (superuser only).
+      parameters:
+      - default: 0
+        description: Number of records to skip
+        in: query
+        name: skip
+        type: integer
+      - default: 100
+        description: Maximum number of records to return
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UsersPublic'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: List users
+      tags:
+      - Users
+    post:
+      consumes:
+      - application/json
+      description: Create a new user account (superuser only).
+      parameters:
+      - description: User creation payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/user.CreateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create user
+      tags:
+      - Users
+  /api/v1/users/{userID}:
+    delete:
+      description: Delete a user by ID (superuser only).
+      parameters:
+      - description: User ID
+        in: path
+        name: userID
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete user
+      tags:
+      - Users
+    get:
+      description: Retrieve a user by ID (self or superuser).
+      parameters:
+      - description: User ID
+        in: path
+        name: userID
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get user by ID
+      tags:
+      - Users
+    patch:
+      consumes:
+      - application/json
+      description: Update a user by ID (superuser only).
+      parameters:
+      - description: User ID
+        in: path
+        name: userID
+        required: true
+        type: integer
+      - description: User update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/user.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update user
+      tags:
+      - Users
+  /api/v1/users/me:
+    delete:
+      description: Delete the currently authenticated non-superuser account.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete current user
+      tags:
+      - Users
+    get:
+      description: Retrieve the profile of the currently authenticated user.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get current user
+      tags:
+      - Users
+    patch:
+      consumes:
+      - application/json
+      description: Update email or full name of the currently authenticated user.
+      parameters:
+      - description: Profile update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/user.UpdateMeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update current user
+      tags:
+      - Users
+  /api/v1/users/me/password:
+    patch:
+      consumes:
+      - application/json
+      description: Change the password of the currently authenticated user.
+      parameters:
+      - description: Password update payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/user.UpdatePasswordRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update current user password
+      tags:
+      - Users
+  /api/v1/users/signup:
+    post:
+      consumes:
+      - application/json
+      description: Create a new user account without requiring authentication.
+      parameters:
+      - description: User registration payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/user.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/user.UserPublic'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Register user (signup)
+      tags:
+      - Users
+  /api/v1/utils/health-check:
+    get:
+      description: Returns true if the service is healthy.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: boolean
+      summary: Utils health check
+      tags:
+      - Utils
+  /api/v1/utils/test-email:
+    post:
+      description: Send a test email to verify SMTP configuration (superuser only).
+      parameters:
+      - description: Recipient email address
+        in: query
+        name: email_to
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Send test email
+      tags:
+      - Utils
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

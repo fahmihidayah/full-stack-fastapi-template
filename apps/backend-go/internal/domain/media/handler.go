@@ -68,6 +68,21 @@ func RegisterHTTPEndPoints(
 	return h
 }
 
+// Upload uploads a new media file.
+// @Summary Upload media
+// @Description Upload a file using multipart/form-data.
+// @Tags Media
+// @Accept mpfd
+// @Produce json
+// @Security BearerAuth
+// @Param file formData file true "File to upload"
+// @Param alt_text formData string false "Optional alt text (max 255 chars)"
+// @Param convert_to_webp formData bool false "Convert uploaded image to WebP"
+// @Success 201 {object} media.MediaPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 413 {object} map[string]string
+// @Router /api/v1/media [post]
 func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -134,6 +149,16 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusCreated, pub)
 }
 
+// List returns uploaded media items with pagination.
+// @Summary List media
+// @Description Retrieve a paginated list of media records.
+// @Tags Media
+// @Produce json
+// @Param content_type_prefix query string false "Filter by MIME type prefix (e.g. image/)"
+// @Param skip query int false "Number of records to skip" default(0)
+// @Param limit query int false "Maximum number of records to return" default(100)
+// @Success 200 {object} media.MediaListPublic
+// @Router /api/v1/media [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	skip, limit := parsePagination(r)
 	prefix := r.URL.Query().Get("content_type_prefix")
@@ -145,6 +170,16 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, res)
 }
 
+// Get returns media metadata by UUID.
+// @Summary Get media metadata
+// @Description Retrieve metadata for a media item by UUID.
+// @Tags Media
+// @Produce json
+// @Param id path string true "Media UUID"
+// @Success 200 {object} media.MediaPublic
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/media/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -159,6 +194,16 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// Download streams the raw media file bytes.
+// @Summary Download media file
+// @Description Download or view the raw media file by UUID.
+// @Tags Media
+// @Produce octet-stream
+// @Param id path string true "Media UUID"
+// @Success 200 {file} binary
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/media/{id}/file [get]
 func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -186,6 +231,21 @@ func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// Update updates media metadata by UUID.
+// @Summary Update media metadata
+// @Description Update filename or alt_text of a media item (owner or superuser).
+// @Tags Media
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Media UUID"
+// @Param payload body media.UpdateRequest true "Media update payload"
+// @Success 200 {object} media.MediaPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/media/{id} [patch]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -210,6 +270,19 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// ConvertWebP converts an existing image media item to WebP.
+// @Summary Convert media to WebP
+// @Description Convert an existing stored image to WebP format (owner or superuser).
+// @Tags Media
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Media UUID"
+// @Success 200 {object} media.MediaPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/media/{id}/convert-webp [post]
 func (h *Handler) ConvertWebP(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -229,6 +302,19 @@ func (h *Handler) ConvertWebP(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// Delete deletes a media item and its stored file.
+// @Summary Delete media
+// @Description Delete a media item by UUID (owner or superuser).
+// @Tags Media
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Media UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/media/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {

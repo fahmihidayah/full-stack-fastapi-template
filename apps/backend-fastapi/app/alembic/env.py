@@ -23,7 +23,6 @@ from sqlmodel import SQLModel  # noqa
 
 from app.category.model import Category  # noqa
 from app.core.config import settings  # noqa
-from app.item.model import Item  # noqa
 from app.media.model import Media  # noqa
 from app.post.model import Post  # noqa
 from app.user.model import User  # noqa

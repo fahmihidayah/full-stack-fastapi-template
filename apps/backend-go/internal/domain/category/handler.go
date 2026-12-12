@@ -48,6 +48,17 @@ func RegisterHTTPEndPoints(
 	return h
 }
 
+// List returns all categories with pagination.
+// @Summary List categories
+// @Description Retrieve a paginated list of categories.
+// @Tags Categories
+// @Produce json
+// @Security BearerAuth
+// @Param skip query int false "Number of records to skip" default(0)
+// @Param limit query int false "Maximum number of records to return" default(100)
+// @Success 200 {object} category.CategoriesPublic
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/categories [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	skip, limit := parsePagination(r)
 	res, err := h.service.List(r.Context(), skip, limit)
@@ -58,6 +69,18 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, res)
 }
 
+// Get returns a single category by UUID.
+// @Summary Get category
+// @Description Retrieve a category by UUID.
+// @Tags Categories
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Category UUID"
+// @Success 200 {object} category.Category
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/categories/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -72,6 +95,20 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, c)
 }
 
+// Create creates a new category (superuser only).
+// @Summary Create category
+// @Description Create a new category (superuser only).
+// @Tags Categories
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param payload body category.CreateRequest true "Category creation payload"
+// @Success 201 {object} category.Category
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/categories [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateRequest
 	if err := request.DecodeJSON(w, r, &req); err != nil {
@@ -86,6 +123,22 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusCreated, c)
 }
 
+// Update updates a category by UUID (superuser only).
+// @Summary Update category
+// @Description Update a category by UUID (superuser only).
+// @Tags Categories
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Category UUID"
+// @Param payload body category.UpdateRequest true "Category update payload"
+// @Success 200 {object} category.Category
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/categories/{id} [put]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -105,6 +158,20 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, c)
 }
 
+// Delete deletes a category by UUID (superuser only).
+// @Summary Delete category
+// @Description Delete a category by UUID (superuser only).
+// @Tags Categories
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Category UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/categories/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

@@ -50,7 +50,21 @@
         plugins: [
           SwaggerUIBundle.plugins.DownloadUrl
         ],
-        layout: "StandaloneLayout"
+        layout: "StandaloneLayout",
+        requestInterceptor: function(req) {
+          if (req.headers) {
+            const authKey = Object.keys(req.headers).find(
+              (k) => k.toLowerCase() === 'authorization'
+            );
+            if (authKey) {
+              const value = String(req.headers[authKey]).trim();
+              if (value && !/^bearer\s+/i.test(value)) {
+                req.headers[authKey] = 'Bearer ' + value;
+              }
+            }
+          }
+          return req;
+        }
       })
       // End Swagger UI call region
 

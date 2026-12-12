@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	API
+	Admin
 	Auth
 	Cors
 	Email
@@ -29,6 +30,7 @@ func New() *Config {
 
 	return &Config{
 		API:           NewAPI(),
+		Admin:         NewAdmin(),
 		Auth:          NewAuth(),
 		Cors:          NewCors(),
 		Email:         NewEmail(),

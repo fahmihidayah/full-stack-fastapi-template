@@ -137,7 +137,7 @@ tasks:
       - bash scripts/test-coverage.sh
 
   seed:
-    desc: Idempotently seed initial superuser from AUTH_FIRST_SUPERUSER env vars
+    desc: Idempotently seed initial admin account from ADMIN_EMAIL and ADMIN_PASSWORD env vars
     cmds:
       - go run cmd/seed/main.go
 

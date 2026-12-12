@@ -51,6 +51,20 @@ func RegisterHTTPEndPoints(
 	return h
 }
 
+// List returns posts with optional filtering and pagination.
+// @Summary List posts
+// @Description Retrieve a paginated list of posts. Anonymous callers see published posts; authenticated callers also see their own drafts (superusers see all).
+// @Tags Posts
+// @Produce json
+// @Param q query string false "Search query"
+// @Param category_id query string false "Filter by category UUID"
+// @Param status query string false "Filter by status (draft or published)" Enums(draft, published)
+// @Param author_id query int false "Filter by author ID"
+// @Param skip query int false "Number of records to skip" default(0)
+// @Param limit query int false "Maximum number of records to return" default(100)
+// @Success 200 {object} post.PostsPublic
+// @Failure 400 {object} map[string]string
+// @Router /api/v1/posts [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	actor, _ := middleware.AuthUserFromContext(r.Context())
 	skip, limit := parsePagination(r)
@@ -93,6 +107,17 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, res)
 }
 
+// Get returns a single post by UUID.
+// @Summary Get post
+// @Description Retrieve a single post with full content by UUID.
+// @Tags Posts
+// @Produce json
+// @Param id path string true "Post UUID"
+// @Success 200 {object} post.PostPublic
+// @Failure 400 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/posts/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	actor, _ := middleware.AuthUserFromContext(r.Context())
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
@@ -108,6 +133,19 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, res)
 }
 
+// Create creates a new post.
+// @Summary Create post
+// @Description Create a new post authored by the authenticated user.
+// @Tags Posts
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param payload body post.CreateRequest true "Post creation payload"
+// @Success 201 {object} post.PostPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/posts [post]
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -127,6 +165,21 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusCreated, res)
 }
 
+// Update updates an existing post by UUID.
+// @Summary Update post
+// @Description Update a post (author or superuser).
+// @Tags Posts
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Post UUID"
+// @Param payload body post.UpdateRequest true "Post update payload"
+// @Success 200 {object} post.PostPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/posts/{id} [patch]
 func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -151,6 +204,19 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, res)
 }
 
+// Delete deletes a post by UUID.
+// @Summary Delete post
+// @Description Delete a post (author or superuser).
+// @Tags Posts
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Post UUID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/posts/{id} [delete]
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {

@@ -15,6 +15,10 @@ var Version = "v0.1.0"
 // @contact.email email@example.com
 // @host localhost:3080
 // @BasePath /
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Type "Bearer" followed by a space and JWT token.
 func main() {
 	s := server.New(server.WithVersion(Version))
 	s.Init()

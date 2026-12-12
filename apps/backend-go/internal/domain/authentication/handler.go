@@ -29,6 +29,16 @@ type Handler struct {
 	session *scs.SessionManager
 }
 
+// Register creates a new session-auth user account.
+// @Summary Session register
+// @Description Register a new user account for cookie-based session authentication.
+// @Tags Session Auth
+// @Accept json
+// @Produce json
+// @Param payload body authentication.RegisterRequest true "Registration payload"
+// @Success 201
+// @Failure 400 {object} map[string]string
+// @Router /api/v1/register [post]
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest
 	err := request.DecodeJSON(w, r, &req)
@@ -63,6 +73,17 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	respond.Status(w, http.StatusCreated)
 }
 
+// Login creates a new authenticated session cookie.
+// @Summary Session login
+// @Description Authenticate with email and password and start a cookie session.
+// @Tags Session Auth
+// @Accept json
+// @Produce json
+// @Param payload body authentication.LoginRequest true "Login payload"
+// @Success 200
+// @Failure 400 {object} map[string]string
+// @Failure 401
+// @Router /api/v1/login [post]
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var req LoginRequest
 	err := request.DecodeJSON(w, r, &req)
@@ -89,16 +110,39 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	respond.Status(w, http.StatusOK)
 }
 
+// Protected returns a test response for authenticated session users.
+// @Summary Session protected endpoint
+// @Description Verify cookie session authentication.
+// @Tags Session Auth
+// @Produce json
+// @Success 200 {object} map[string]string
+// @Failure 401
+// @Router /api/v1/restricted [get]
 func (h *Handler) Protected(w http.ResponseWriter, _ *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{"success": "yup!"})
 }
 
+// Me returns the current session user ID.
+// @Summary Session current user
+// @Description Return the user ID stored in the active session.
+// @Tags Session Auth
+// @Produce json
+// @Success 200 {object} map[string]any
+// @Failure 401
+// @Router /api/v1/restricted/me [get]
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	userID := h.session.Get(r.Context(), string(middleware.KeyID))
 
 	respond.JSON(w, http.StatusOK, map[string]any{"user_id": userID})
 }
 
+// Logout destroys the current session.
+// @Summary Session logout
+// @Description Destroy the active cookie session.
+// @Tags Session Auth
+// @Success 200
+// @Failure 400
+// @Router /api/v1/logout [post]
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	err := h.session.Destroy(r.Context())
 	if err != nil {
@@ -107,6 +151,16 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ForceLogout terminates all sessions for a target user ID.
+// @Summary Force logout user
+// @Description Force-logout a user by ID (super admin session only).
+// @Tags Session Auth
+// @Produce json
+// @Param userID path int true "Target User ID"
+// @Success 200
+// @Failure 403
+// @Failure 500 {object} map[string]string
+// @Router /api/v1/restricted/logout/{userID} [post]
 func (h *Handler) ForceLogout(w http.ResponseWriter, r *http.Request) {
 	// Authorization is needed to ensure that only super admin can force delete
 	currUser := h.session.Get(r.Context(), string(middleware.KeyID))
@@ -137,6 +191,14 @@ func (h *Handler) ForceLogout(w http.ResponseWriter, r *http.Request) {
 // For a Data modifying requests in <form action="" method="POST"> including PUT and PATCH,
 // this csrf token needs to be attached along in the HTML along.
 // Then check in this API for its existence.
+// @Summary Generate CSRF token
+// @Description Generate and store a new CSRF token for the active session.
+// @Tags Session Auth
+// @Produce json
+// @Success 200 {object} authentication.RespondCsrf
+// @Failure 400 {object} map[string]string
+// @Failure 500
+// @Router /api/v1/restricted/csrf [get]
 func (h *Handler) Csrf(w http.ResponseWriter, r *http.Request) {
 	_, ok := h.session.Get(r.Context(), string(middleware.KeyID)).(uint64)
 	if !ok {

@@ -78,6 +78,17 @@ func RegisterHTTPEndPoints(
 	return h
 }
 
+// LoginAccessToken authenticates a user and returns a JWT access token.
+// @Summary Login for access token
+// @Description Authenticate with email/username and password (JSON or form-urlencoded) to obtain a Bearer JWT access token.
+// @Tags Login
+// @Accept json,x-www-form-urlencoded
+// @Produce json
+// @Param credentials body user.LoginRequest true "Login credentials"
+// @Success 200 {object} user.Token
+// @Failure 400 {object} map[string]string
+// @Failure 429 {object} map[string]string
+// @Router /api/v1/login/access-token [post]
 func (h *Handler) LoginAccessToken(w http.ResponseWriter, r *http.Request) {
 	var emailAddr, password string
 	ct := r.Header.Get("Content-Type")
@@ -112,6 +123,15 @@ func (h *Handler) LoginAccessToken(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, tok)
 }
 
+// TestToken validates the current Bearer JWT access token.
+// @Summary Test access token
+// @Description Verify the Bearer JWT access token and return the authenticated user.
+// @Tags Login
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} user.UserPublic
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/login/test-token [post]
 func (h *Handler) TestToken(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -126,6 +146,15 @@ func (h *Handler) TestToken(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// RecoverPassword initiates password recovery for an email address.
+// @Summary Forgot password (password recovery)
+// @Description Send a password recovery email if the email address is registered.
+// @Tags Login
+// @Produce json
+// @Param email path string true "User email address"
+// @Success 200 {object} map[string]string
+// @Failure 429 {object} map[string]string
+// @Router /api/v1/password-recovery/{email} [post]
 func (h *Handler) RecoverPassword(w http.ResponseWriter, r *http.Request) {
 	emailAddr := chi.URLParam(r, "email")
 	_ = h.service.RecoverPassword(r.Context(), emailAddr)
@@ -134,6 +163,18 @@ func (h *Handler) RecoverPassword(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// RecoverPasswordHTML returns rendered HTML content for a password recovery email.
+// @Summary Preview password recovery email HTML
+// @Description Generate and return the HTML content of the password recovery email (superuser only).
+// @Tags Login
+// @Produce html
+// @Security BearerAuth
+// @Param email path string true "User email address"
+// @Success 200 {string} string "Rendered HTML email"
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/password-recovery-html-content/{email} [post]
 func (h *Handler) RecoverPasswordHTML(w http.ResponseWriter, r *http.Request) {
 	emailAddr := chi.URLParam(r, "email")
 	msg, err := h.service.RecoverPasswordHTML(r.Context(), emailAddr)
@@ -147,6 +188,17 @@ func (h *Handler) RecoverPasswordHTML(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(msg.HTMLContent))
 }
 
+// ResetPassword resets a user's password using a recovery token.
+// @Summary Reset password
+// @Description Reset user password with a valid password recovery token.
+// @Tags Login
+// @Accept json
+// @Produce json
+// @Param payload body user.ResetPasswordRequest true "Reset password payload"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/reset-password [post]
 func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	var req ResetPasswordRequest
 	if err := request.DecodeJSON(w, r, &req); err != nil {
@@ -160,6 +212,17 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
 }
 
+// Signup registers a new user account.
+// @Summary Register user (signup)
+// @Description Create a new user account without requiring authentication.
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Param payload body user.RegisterRequest true "User registration payload"
+// @Success 201 {object} user.UserPublic
+// @Failure 400 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/users/signup [post]
 func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest
 	if err := request.DecodeJSON(w, r, &req); err != nil {
@@ -174,6 +237,15 @@ func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusCreated, pub)
 }
 
+// ReadUserMe returns the currently authenticated user.
+// @Summary Get current user
+// @Description Retrieve the profile of the currently authenticated user.
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} user.UserPublic
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/users/me [get]
 func (h *Handler) ReadUserMe(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -188,6 +260,19 @@ func (h *Handler) ReadUserMe(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// UpdateUserMe updates the currently authenticated user's profile.
+// @Summary Update current user
+// @Description Update email or full name of the currently authenticated user.
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param payload body user.UpdateMeRequest true "Profile update payload"
+// @Success 200 {object} user.UserPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/users/me [patch]
 func (h *Handler) UpdateUserMe(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -207,6 +292,18 @@ func (h *Handler) UpdateUserMe(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// UpdatePasswordMe changes the currently authenticated user's password.
+// @Summary Update current user password
+// @Description Change the password of the currently authenticated user.
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param payload body user.UpdatePasswordRequest true "Password update payload"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Router /api/v1/users/me/password [patch]
 func (h *Handler) UpdatePasswordMe(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -225,6 +322,16 @@ func (h *Handler) UpdatePasswordMe(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
 }
 
+// DeleteUserMe deletes the currently authenticated user's account.
+// @Summary Delete current user
+// @Description Delete the currently authenticated non-superuser account.
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Router /api/v1/users/me [delete]
 func (h *Handler) DeleteUserMe(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -238,6 +345,18 @@ func (h *Handler) DeleteUserMe(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
 }
 
+// ReadUsers lists all users (superuser only).
+// @Summary List users
+// @Description Retrieve a paginated list of users (superuser only).
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Param skip query int false "Number of records to skip" default(0)
+// @Param limit query int false "Maximum number of records to return" default(100)
+// @Success 200 {object} user.UsersPublic
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Router /api/v1/users [get]
 func (h *Handler) ReadUsers(w http.ResponseWriter, r *http.Request) {
 	skip, limit := parsePagination(r)
 	res, err := h.service.List(r.Context(), skip, limit)
@@ -248,6 +367,20 @@ func (h *Handler) ReadUsers(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, res)
 }
 
+// CreateUser creates a new user (superuser only).
+// @Summary Create user
+// @Description Create a new user account (superuser only).
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param payload body user.CreateRequest true "User creation payload"
+// @Success 201 {object} user.UserPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/users [post]
 func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	var req CreateRequest
 	if err := request.DecodeJSON(w, r, &req); err != nil {
@@ -262,6 +395,19 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusCreated, pub)
 }
 
+// ReadUserByID returns a specific user by ID.
+// @Summary Get user by ID
+// @Description Retrieve a user by ID (self or superuser).
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Param userID path int true "User ID"
+// @Success 200 {object} user.UserPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/users/{userID} [get]
 func (h *Handler) ReadUserByID(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {
@@ -281,6 +427,22 @@ func (h *Handler) ReadUserByID(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// UpdateUser updates a user by ID (superuser only).
+// @Summary Update user
+// @Description Update a user by ID (superuser only).
+// @Tags Users
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param userID path int true "User ID"
+// @Param payload body user.UpdateUserRequest true "User update payload"
+// @Success 200 {object} user.UserPublic
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Failure 409 {object} map[string]string
+// @Router /api/v1/users/{userID} [patch]
 func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	targetID, err := strconv.ParseUint(chi.URLParam(r, "userID"), 10, 64)
 	if err != nil {
@@ -300,6 +462,19 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, pub)
 }
 
+// DeleteUser deletes a user by ID (superuser only).
+// @Summary Delete user
+// @Description Delete a user by ID (superuser only).
+// @Tags Users
+// @Produce json
+// @Security BearerAuth
+// @Param userID path int true "User ID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Failure 404 {object} map[string]string
+// @Router /api/v1/users/{userID} [delete]
 func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	actor, ok := middleware.AuthUserFromContext(r.Context())
 	if !ok {

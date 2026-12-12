@@ -78,7 +78,7 @@ class UserRepository:
         return db_user
 
     def delete(self, *, db_user: User) -> None:
-        """Delete a user (owned items and media rows cascade via DB foreign keys)."""
+        """Delete a user (owned posts and media rows cascade via DB foreign keys)."""
         self.session.delete(db_user)
         self.session.commit()
 

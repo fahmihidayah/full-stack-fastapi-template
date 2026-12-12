@@ -45,10 +45,29 @@ func RegisterHTTPEndPoints(
 	return h
 }
 
+// HealthCheck returns true when the API is healthy.
+// @Summary Utils health check
+// @Description Returns true if the service is healthy.
+// @Tags Utils
+// @Produce json
+// @Success 200 {boolean} bool
+// @Router /api/v1/utils/health-check [get]
 func (h *Handler) HealthCheck(w http.ResponseWriter, _ *http.Request) {
 	respond.JSON(w, http.StatusOK, true)
 }
 
+// TestEmail sends a test email to the specified address (superuser only).
+// @Summary Send test email
+// @Description Send a test email to verify SMTP configuration (superuser only).
+// @Tags Utils
+// @Produce json
+// @Security BearerAuth
+// @Param email_to query string true "Recipient email address"
+// @Success 201 {object} map[string]string
+// @Failure 400 {object} map[string]string
+// @Failure 401 {object} map[string]string
+// @Failure 403 {object} map[string]string
+// @Router /api/v1/utils/test-email [post]
 func (h *Handler) TestEmail(w http.ResponseWriter, r *http.Request) {
 	emailTo := strings.TrimSpace(r.URL.Query().Get("email_to"))
 	if _, err := mail.ParseAddress(emailTo); err != nil {

@@ -7,7 +7,6 @@ from sqlmodel import Session, delete
 from app.category.model import Category
 from app.core.config import settings
 from app.core.db import engine, init_db
-from app.item.model import Item
 from app.main import app
 from app.media.model import Media
 from app.post.model import Post
@@ -26,8 +25,6 @@ def db() -> Generator[Session]:
         statement = delete(Category)
         session.exec(statement)
         statement = delete(Media)
-        session.exec(statement)
-        statement = delete(Item)
         session.exec(statement)
         statement = delete(User)
         session.exec(statement)
