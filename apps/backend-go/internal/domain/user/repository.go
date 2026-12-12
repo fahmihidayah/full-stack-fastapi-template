@@ -1,0 +1,173 @@
+package user
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jmoiron/sqlx"
+
+	"codeberg.org/gmhafiz/go8/internal/middleware"
+)
+
+var (
+	ErrNotFound      = errors.New("user not found")
+	ErrEmailConflict = errors.New("user with this email already exists")
+)
+
+type Repository interface {
+	GetByID(ctx context.Context, id uint64) (*User, error)
+	GetByEmail(ctx context.Context, email string) (*User, error)
+	GetAuthUserByID(ctx context.Context, id uint64) (*middleware.AuthUser, error)
+	List(ctx context.Context, skip, limit int) ([]*User, int, error)
+	Create(ctx context.Context, u *User) (*User, error)
+	Update(ctx context.Context, u *User) (*User, error)
+	UpdatePasswordHash(ctx context.Context, id uint64, hashedPassword string) error
+	Delete(ctx context.Context, id uint64) error
+}
+
+type postgresRepo struct {
+	db *sqlx.DB
+}
+
+func NewRepository(db *sqlx.DB) Repository {
+	return &postgresRepo{db: db}
+}
+
+const userColumns = `id, first_name, middle_name, last_name, full_name, email, password, is_active, is_superuser, verified_at, created_at`
+
+func (r *postgresRepo) GetByID(ctx context.Context, id uint64) (*User, error) {
+	var u User
+	err := r.db.GetContext(ctx, &u, `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &u, nil
+}
+
+func (r *postgresRepo) GetByEmail(ctx context.Context, email string) (*User, error) {
+	var u User
+	err := r.db.GetContext(ctx, &u, `SELECT `+userColumns+` FROM users WHERE LOWER(email) = LOWER($1)`, strings.TrimSpace(email))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	return &u, nil
+}
+
+func (r *postgresRepo) GetAuthUserByID(ctx context.Context, id uint64) (*middleware.AuthUser, error) {
+	u, err := r.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	fullName := ""
+	if u.FullName != nil {
+		fullName = *u.FullName
+	}
+	return &middleware.AuthUser{
+		ID:          u.ID,
+		Email:       u.Email,
+		FullName:    fullName,
+		IsActive:    u.IsActive,
+		IsSuperuser: u.IsSuperuser,
+	}, nil
+}
+
+func (r *postgresRepo) List(ctx context.Context, skip, limit int) ([]*User, int, error) {
+	var count int
+	if err := r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM users`); err != nil {
+		return nil, 0, err
+	}
+
+	var users []*User
+	err := r.db.SelectContext(ctx, &users, `SELECT `+userColumns+` FROM users ORDER BY created_at DESC, id ASC LIMIT $1 OFFSET $2`, limit, skip)
+	if err != nil {
+		return nil, 0, err
+	}
+	return users, count, nil
+}
+
+func (r *postgresRepo) Create(ctx context.Context, u *User) (*User, error) {
+	now := time.Now().UTC()
+	var created User
+	err := r.db.GetContext(ctx, &created, `
+		INSERT INTO users (first_name, middle_name, last_name, full_name, email, password, is_active, is_superuser, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING `+userColumns,
+		u.FirstName, u.MiddleName, u.LastName, u.FullName,
+		strings.ToLower(strings.TrimSpace(u.Email)),
+		u.HashedPassword, u.IsActive, u.IsSuperuser, now,
+	)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return nil, ErrEmailConflict
+		}
+		return nil, err
+	}
+	return &created, nil
+}
+
+func (r *postgresRepo) Update(ctx context.Context, u *User) (*User, error) {
+	var updated User
+	err := r.db.GetContext(ctx, &updated, `
+		UPDATE users
+		SET full_name = $1, email = $2, password = $3, is_active = $4, is_superuser = $5
+		WHERE id = $6
+		RETURNING `+userColumns,
+		u.FullName,
+		strings.ToLower(strings.TrimSpace(u.Email)),
+		u.HashedPassword,
+		u.IsActive,
+		u.IsSuperuser,
+		u.ID,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if isUniqueViolation(err) {
+			return nil, ErrEmailConflict
+		}
+		return nil, err
+	}
+	return &updated, nil
+}
+
+func (r *postgresRepo) UpdatePasswordHash(ctx context.Context, id uint64, hashedPassword string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET password = $1 WHERE id = $2`, hashedPassword, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *postgresRepo) Delete(ctx context.Context, id uint64) error {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func isUniqueViolation(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "duplicate key") || strings.Contains(msg, "unique constraint") || strings.Contains(msg, "23505")
+}

@@ -1,0 +1,131 @@
+package security
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+const (
+	TokenTypeAccess        = "access"
+	TokenTypePasswordReset = "password_reset"
+)
+
+var (
+	ErrInvalidToken      = errors.New("invalid token")
+	ErrExpiredToken      = errors.New("token has expired")
+	ErrWrongTokenType    = errors.New("unexpected token type")
+	ErrUnsupportedAlg    = errors.New("unsupported signing algorithm")
+	ErrMissingSecretKey  = errors.New("secret key must not be empty")
+)
+
+type jwtHeader struct {
+	Alg string `json:"alg"`
+	Typ string `json:"typ"`
+}
+
+// TokenClaims represents the signed payload of an HS256 JWT.
+type TokenClaims struct {
+	Sub  string `json:"sub"`
+	Type string `json:"type"`
+	Iat  int64  `json:"iat"`
+	Exp  int64  `json:"exp"`
+}
+
+// CreateToken signs an HS256 JWT with subject, token type, and expiration duration.
+func CreateToken(subject, tokenType, secretKey string, ttl time.Duration) (string, error) {
+	if secretKey == "" {
+		return "", ErrMissingSecretKey
+	}
+	now := time.Now().UTC()
+	claims := TokenClaims{
+		Sub:  subject,
+		Type: tokenType,
+		Iat:  now.Unix(),
+		Exp:  now.Add(ttl).Unix(),
+	}
+	return signClaims(claims, secretKey)
+}
+
+func signClaims(claims TokenClaims, secretKey string) (string, error) {
+	headerBytes, err := json.Marshal(jwtHeader{Alg: "HS256", Typ: "JWT"})
+	if err != nil {
+		return "", err
+	}
+	claimsBytes, err := json.Marshal(claims)
+	if err != nil {
+		return "", err
+	}
+
+	enc := base64.RawURLEncoding
+	signingInput := enc.EncodeToString(headerBytes) + "." + enc.EncodeToString(claimsBytes)
+
+	mac := hmac.New(sha256.New, []byte(secretKey))
+	mac.Write([]byte(signingInput))
+	sig := enc.EncodeToString(mac.Sum(nil))
+
+	return signingInput + "." + sig, nil
+}
+
+// VerifyToken validates an HS256 JWT's signature, expiration, and required token type.
+func VerifyToken(tokenStr, expectedType, secretKey string) (*TokenClaims, error) {
+	if secretKey == "" {
+		return nil, ErrMissingSecretKey
+	}
+	parts := strings.Split(tokenStr, ".")
+	if len(parts) != 3 {
+		return nil, ErrInvalidToken
+	}
+
+	enc := base64.RawURLEncoding
+	headerBytes, err := enc.DecodeString(parts[0])
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
+	var hdr jwtHeader
+	if err := json.Unmarshal(headerBytes, &hdr); err != nil {
+		return nil, ErrInvalidToken
+	}
+	if hdr.Alg != "HS256" {
+		return nil, fmt.Errorf("%w: %s", ErrUnsupportedAlg, hdr.Alg)
+	}
+
+	signingInput := parts[0] + "." + parts[1]
+	mac := hmac.New(sha256.New, []byte(secretKey))
+	mac.Write([]byte(signingInput))
+	expectedSig := mac.Sum(nil)
+
+	gotSig, err := enc.DecodeString(parts[2])
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
+	if !hmac.Equal(expectedSig, gotSig) {
+		return nil, ErrInvalidToken
+	}
+
+	claimsBytes, err := enc.DecodeString(parts[1])
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
+	var claims TokenClaims
+	if err := json.Unmarshal(claimsBytes, &claims); err != nil {
+		return nil, ErrInvalidToken
+	}
+
+	if claims.Exp <= time.Now().UTC().Unix() {
+		return nil, ErrExpiredToken
+	}
+	if expectedType != "" && claims.Type != expectedType {
+		return nil, ErrWrongTokenType
+	}
+	if claims.Sub == "" {
+		return nil, ErrInvalidToken
+	}
+
+	return &claims, nil
+}
