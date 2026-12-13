@@ -48,6 +48,11 @@ describe("post content utilities", () => {
       { type: "image", src: "javascript:alert(1)" },
     ])
     expect(() => validateContent(unsafeImg)).toThrow(/unsafe URL/i)
+
+    const protocolRelative = sampleLexicalDoc("Bad relative", [
+      { type: "link", url: "//evil.com/phish", children: [] },
+    ])
+    expect(() => validateContent(protocolRelative)).toThrow(/unsafe URL/i)
   })
 
   it("rejects non-Lexical or invalid JSON", () => {

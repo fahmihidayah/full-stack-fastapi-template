@@ -1,33 +1,20 @@
 import { createServerFn } from "@tanstack/react-start"
 import { and, count, desc, eq, ilike, or, type SQL } from "drizzle-orm"
 import { z } from "zod"
-import { categories, media, posts, users } from "@/db/schema"
-import { env } from "@/env"
-import {
-  buildStorageKey,
-  deleteMediaFile,
-  getMediaUrl,
-  type MediaListPublic,
-  type MediaPublic,
-  sanitizeFilename,
-  saveMediaFile,
-} from "@/features/media/storage"
+import { categories, posts, users } from "@/db/schema"
 import {
   buildExcerpt,
   extractText,
   readingTimeMinutes,
-  slugify,
   validateContent,
 } from "@/features/posts/content"
 import type {
-  CategoriesPublic,
-  CategoryPublic,
   PostPublic,
   PostStatus,
   PostSummary,
   PostsPublic,
 } from "@/features/posts/types"
-import { requireAdminSession, requireSession } from "@/lib/auth-session"
+import { authMiddleware } from "@/lib/auth-middleware"
 import { db } from "@/lib/database"
 
 const postStatusSchema = z.enum(["draft", "published"])
@@ -64,69 +51,8 @@ const updatePostInputSchema = z.object({
   }),
 })
 
-const readCategoriesInputSchema = z
-  .object({
-    skip: z.number().int().min(0).optional(),
-    limit: z.number().int().min(1).max(100).optional(),
-  })
-  .optional()
-
-const createCategoryInputSchema = z.object({
-  name: z.string().min(1).max(100),
-  slug: z.string().min(1).max(100).nullable().optional(),
-  description: z.string().max(255).nullable().optional(),
-})
-
-const updateCategoryInputSchema = z.object({
-  id: z.string().min(1),
-  body: z.object({
-    name: z.string().min(1).max(100).nullable().optional(),
-    slug: z.string().min(1).max(100).nullable().optional(),
-    description: z.string().max(255).nullable().optional(),
-  }),
-})
-
-const categoryIdInputSchema = z.object({
-  id: z.string().min(1),
-})
-
-const readMediaInputSchema = z
-  .object({
-    skip: z.number().int().min(0).optional(),
-    limit: z.number().int().min(1).max(100).optional(),
-  })
-  .optional()
-
-const mediaIdInputSchema = z.object({
-  id: z.string().min(1),
-})
-
-function mapCategory(row: typeof categories.$inferSelect): CategoryPublic {
-  return {
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    description: row.description ?? null,
-    created_at: row.createdAt ? row.createdAt.toISOString() : null,
-  }
-}
-
-function mapMedia(row: typeof media.$inferSelect): MediaPublic {
-  return {
-    id: row.id,
-    filename: row.filename,
-    original_filename: row.originalFilename,
-    content_type: row.contentType,
-    size: row.size,
-    storage_backend: row.storageBackend,
-    storage_key: row.storageKey,
-    width: row.width ?? null,
-    height: row.height ?? null,
-    alt_text: row.altText ?? null,
-    owner_id: row.ownerId,
-    created_at: row.createdAt ? row.createdAt.toISOString() : null,
-    url: getMediaUrl(row.id),
-  }
+function escapeLikePattern(value: string): string {
+  return value.replace(/[%_\\]/g, "\\$&")
 }
 
 function mapPostRow(row: {
@@ -192,9 +118,10 @@ async function fetchPostWithRelations(id: string): Promise<PostPublic | null> {
 }
 
 export const getPostsFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
   .validator(readPostsInputSchema)
-  .handler(async ({ data }): Promise<PostsPublic> => {
-    const session = await requireSession()
+  .handler(async ({ data, context }): Promise<PostsPublic> => {
+    const { session } = context
     const isAdmin = session.user.role === "admin"
     const skip = data?.skip ?? 0
     const limit = data?.limit ?? 10
@@ -218,7 +145,7 @@ export const getPostsFn = createServerFn({ method: "GET" })
       conditions.push(eq(posts.authorId, data.authorId))
     }
     if (data?.q?.trim()) {
-      const pattern = `%${data.q.trim()}%`
+      const pattern = `%${escapeLikePattern(data.q.trim())}%`
       const searchCond = or(
         ilike(posts.title, pattern),
         ilike(posts.excerpt, pattern),
@@ -260,9 +187,10 @@ export const getPostsFn = createServerFn({ method: "GET" })
   })
 
 export const getPostFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
   .validator(postIdInputSchema)
-  .handler(async ({ data }): Promise<PostPublic> => {
-    const session = await requireSession()
+  .handler(async ({ data, context }): Promise<PostPublic> => {
+    const { session } = context
     const post = await fetchPostWithRelations(data.id)
     if (!post) {
       throw new Error("Post not found")
@@ -278,9 +206,10 @@ export const getPostFn = createServerFn({ method: "GET" })
   })
 
 export const createPostFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator(createPostInputSchema)
-  .handler(async ({ data }): Promise<PostPublic> => {
-    const session = await requireSession()
+  .handler(async ({ data, context }): Promise<PostPublic> => {
+    const { session } = context
     const title = data.title.trim()
     if (!title) {
       throw new Error("Title must not be blank")
@@ -325,9 +254,10 @@ export const createPostFn = createServerFn({ method: "POST" })
   })
 
 export const updatePostFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator(updatePostInputSchema)
-  .handler(async ({ data }): Promise<PostPublic> => {
-    const session = await requireSession()
+  .handler(async ({ data, context }): Promise<PostPublic> => {
+    const { session } = context
     const existing = await db.query.posts.findFirst({
       where: { id: data.id },
     })
@@ -386,9 +316,10 @@ export const updatePostFn = createServerFn({ method: "POST" })
   })
 
 export const deletePostFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator(postIdInputSchema)
-  .handler(async ({ data }) => {
-    const session = await requireSession()
+  .handler(async ({ data, context }) => {
+    const { session } = context
     const existing = await db.query.posts.findFirst({
       where: { id: data.id },
     })
@@ -404,200 +335,4 @@ export const deletePostFn = createServerFn({ method: "POST" })
 
     await db.delete(posts).where(eq(posts.id, data.id))
     return { message: "Post deleted successfully" }
-  })
-
-export const getCategoriesFn = createServerFn({ method: "GET" })
-  .validator(readCategoriesInputSchema)
-  .handler(async ({ data }): Promise<CategoriesPublic> => {
-    await requireSession()
-    const skip = data?.skip ?? 0
-    const limit = data?.limit ?? 100
-
-    const [rows, totalRows] = await Promise.all([
-      db
-        .select()
-        .from(categories)
-        .orderBy(categories.name)
-        .offset(skip)
-        .limit(limit),
-      db.select({ value: count() }).from(categories),
-    ])
-
-    return {
-      data: rows.map(mapCategory),
-      count: Number(totalRows[0]?.value ?? 0),
-    }
-  })
-
-export const createCategoryFn = createServerFn({ method: "POST" })
-  .validator(createCategoryInputSchema)
-  .handler(async ({ data }): Promise<CategoryPublic> => {
-    await requireAdminSession()
-    const name = data.name.trim()
-    if (!name) throw new Error("Category name must not be blank")
-    const slug = slugify(data.slug || name)
-    if (!slug)
-      throw new Error("Category slug must contain alphanumeric characters")
-
-    const [created] = await db
-      .insert(categories)
-      .values({
-        id: crypto.randomUUID(),
-        name,
-        slug,
-        description: data.description?.trim() || null,
-      })
-      .returning()
-
-    if (!created) throw new Error("Failed to create category")
-    return mapCategory(created)
-  })
-
-export const updateCategoryFn = createServerFn({ method: "POST" })
-  .validator(updateCategoryInputSchema)
-  .handler(async ({ data }): Promise<CategoryPublic> => {
-    await requireAdminSession()
-    const existing = await db.query.categories.findFirst({
-      where: { id: data.id },
-    })
-    if (!existing) throw new Error("Category not found")
-
-    const updateValues: Partial<typeof categories.$inferInsert> = {}
-    if (data.body.name !== undefined && data.body.name !== null) {
-      const name = data.body.name.trim()
-      if (!name) throw new Error("Category name must not be blank")
-      updateValues.name = name
-    }
-    if (data.body.slug !== undefined && data.body.slug !== null) {
-      const slug = slugify(data.body.slug)
-      if (!slug)
-        throw new Error("Category slug must contain alphanumeric characters")
-      updateValues.slug = slug
-    }
-    if (data.body.description !== undefined) {
-      updateValues.description = data.body.description?.trim() || null
-    }
-
-    const [updated] = await db
-      .update(categories)
-      .set(updateValues)
-      .where(eq(categories.id, data.id))
-      .returning()
-
-    if (!updated) throw new Error("Category not found")
-    return mapCategory(updated)
-  })
-
-export const deleteCategoryFn = createServerFn({ method: "POST" })
-  .validator(categoryIdInputSchema)
-  .handler(async ({ data }) => {
-    await requireAdminSession()
-    const existing = await db.query.categories.findFirst({
-      where: { id: data.id },
-    })
-    if (!existing) throw new Error("Category not found")
-
-    await db.delete(categories).where(eq(categories.id, data.id))
-    return { message: "Category deleted successfully" }
-  })
-
-export const uploadMediaFn = createServerFn({ method: "POST" })
-  .validator((data: FormData) => {
-    if (!(data instanceof FormData)) {
-      throw new Error("Expected FormData")
-    }
-    return data
-  })
-  .handler(async ({ data }): Promise<MediaPublic> => {
-    const session = await requireSession()
-    const file = data.get("file")
-    if (!(file instanceof File)) {
-      throw new Error("File is required")
-    }
-
-    const maxBytes = env.MEDIA_MAX_FILE_SIZE_MB * 1024 * 1024
-    if (file.size > maxBytes) {
-      throw new Error(
-        `File exceeds maximum allowed size of ${env.MEDIA_MAX_FILE_SIZE_MB}MB`,
-      )
-    }
-
-    const altTextRaw = data.get("alt_text")
-    const altText =
-      typeof altTextRaw === "string" && altTextRaw.trim().length > 0
-        ? altTextRaw.trim().slice(0, 255)
-        : null
-
-    const originalFilename = sanitizeFilename(file.name || "upload")
-    const storageKey = buildStorageKey(originalFilename)
-    const buffer = new Uint8Array(await file.arrayBuffer())
-
-    await saveMediaFile(storageKey, buffer)
-
-    const id = crypto.randomUUID()
-    const [created] = await db
-      .insert(media)
-      .values({
-        id,
-        filename: originalFilename,
-        originalFilename,
-        contentType: file.type || "application/octet-stream",
-        size: file.size,
-        storageBackend: "local",
-        storageKey,
-        altText,
-        ownerId: session.user.id,
-      })
-      .returning()
-
-    if (!created) {
-      await deleteMediaFile(storageKey).catch(() => {})
-      throw new Error("Failed to store media record")
-    }
-
-    return mapMedia(created)
-  })
-
-export const getMediaListFn = createServerFn({ method: "GET" })
-  .validator(readMediaInputSchema)
-  .handler(async ({ data }): Promise<MediaListPublic> => {
-    const session = await requireSession()
-    const isAdmin = session.user.role === "admin"
-    const skip = data?.skip ?? 0
-    const limit = data?.limit ?? 100
-
-    const whereClause = isAdmin ? undefined : eq(media.ownerId, session.user.id)
-
-    const [rows, totalRows] = await Promise.all([
-      db
-        .select()
-        .from(media)
-        .where(whereClause)
-        .orderBy(desc(media.createdAt))
-        .offset(skip)
-        .limit(limit),
-      db.select({ value: count() }).from(media).where(whereClause),
-    ])
-
-    return {
-      data: rows.map(mapMedia),
-      count: Number(totalRows[0]?.value ?? 0),
-    }
-  })
-
-export const deleteMediaFn = createServerFn({ method: "POST" })
-  .validator(mediaIdInputSchema)
-  .handler(async ({ data }) => {
-    const session = await requireSession()
-    const existing = await db.query.media.findFirst({
-      where: { id: data.id },
-    })
-    if (!existing) throw new Error("Media not found")
-    if (existing.ownerId !== session.user.id && session.user.role !== "admin") {
-      throw new Error("Not enough permissions")
-    }
-
-    await db.delete(media).where(eq(media.id, data.id))
-    await deleteMediaFile(existing.storageKey).catch(() => {})
-    return { message: "Media deleted successfully" }
   })

@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { z } from "zod"
-import { sendTestEmail } from "@/features/email/service"
+import { maskEmail, sendTestEmail } from "@/features/email/service"
+import {
+  checkRateLimit,
+  getClientIp,
+  RATE_LIMIT_PRESETS,
+} from "@/features/security/rate-limit"
 import { auth } from "@/lib/auth"
 
 const testEmailSchema = z.object({
@@ -12,13 +17,29 @@ export const Route = createFileRoute("/api/utils/test-email")({
     handlers: {
       POST: async ({ request }) => {
         const session = await auth.api.getSession({ headers: request.headers })
-        if (!session?.user) {
+        if (!session?.user || session.user.banned) {
           return Response.json({ detail: "Not authenticated" }, { status: 401 })
         }
         if (session.user.role !== "admin") {
           return Response.json(
             { detail: "The user doesn't have enough privileges" },
             { status: 403 },
+          )
+        }
+
+        const rateLimit = checkRateLimit({
+          key: `test-email:${session.user.id}:${getClientIp(request.headers)}`,
+          ...RATE_LIMIT_PRESETS.testEmail,
+        })
+        if (!rateLimit.allowed) {
+          return Response.json(
+            { detail: "Too many requests. Please try again later." },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(rateLimit.retryAfterSeconds),
+              },
+            },
           )
         }
 
@@ -49,13 +70,12 @@ export const Route = createFileRoute("/api/utils/test-email")({
           await sendTestEmail(emailTo)
           return Response.json({ message: "Test email sent" }, { status: 201 })
         } catch (err) {
+          console.error(
+            `[email] Failed to send test email to ${maskEmail(emailTo)}:`,
+            err,
+          )
           return Response.json(
-            {
-              detail:
-                err instanceof Error
-                  ? err.message
-                  : "Failed to send test email",
-            },
+            { detail: "Failed to send test email" },
             { status: 500 },
           )
         }

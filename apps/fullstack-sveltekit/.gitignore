@@ -1,0 +1,13 @@
+.DS_Store
+node_modules
+/build
+/.svelte-kit
+/package
+.env
+.env.*
+!.env.example
+src/lib/paraglide
+uploads/
+test-results/
+playwright-report/
+playwright/.auth/

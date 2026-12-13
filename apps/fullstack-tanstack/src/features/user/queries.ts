@@ -9,14 +9,17 @@ export const currentUserQueryOptions = queryOptions<UserPublic | null, Error>({
   staleTime: 1000 * 60,
 })
 
-export const usersQueryOptions = (params?: { skip?: number; limit?: number }) =>
-  queryOptions({
-    queryKey: ["users"],
+export const usersQueryOptions = (params?: {
+  skip?: number
+  limit?: number
+}) => {
+  const skip = params?.skip ?? 0
+  const limit = params?.limit ?? 100
+  return queryOptions({
+    queryKey: ["users", { skip, limit }],
     queryFn: () =>
       getUsersFn({
-        data: {
-          skip: params?.skip ?? 0,
-          limit: params?.limit ?? 100,
-        },
+        data: { skip, limit },
       }),
   })
+}

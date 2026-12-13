@@ -10,10 +10,10 @@ ENV PATH="/root/.bun/bin:$PATH"
 
 COPY package.json bun.lock /app/
 
-COPY frontend/package.json /app/frontend/
+COPY apps/fullstack-tanstack/package.json /app/apps/fullstack-tanstack/
 
-WORKDIR /app/frontend
+WORKDIR /app/apps/fullstack-tanstack
 
 RUN bun install
 
-COPY ./frontend /app/frontend
+COPY ./apps/fullstack-tanstack /app/apps/fullstack-tanstack

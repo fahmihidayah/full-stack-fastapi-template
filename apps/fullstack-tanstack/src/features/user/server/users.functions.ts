@@ -1,9 +1,11 @@
 import { createServerFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
 import { count, desc, eq } from "drizzle-orm"
-import { users } from "@/db/schema"
+import { sessions, users } from "@/db/schema"
+import { env } from "@/env"
 import {
   isEmailConfigured,
+  maskEmail,
   sendNewAccountEmail,
 } from "@/features/email/service"
 import {
@@ -15,29 +17,19 @@ import {
   updateUserMeInputSchema,
 } from "@/features/user/schemas"
 import { auth } from "@/lib/auth"
+import { adminMiddleware, authMiddleware } from "@/lib/auth-middleware"
 import {
-  requireAdminSession,
-  requireSession,
   toUserPublic,
   type UserPublic,
   type UsersPublic,
 } from "@/lib/auth-session"
 import { db } from "@/lib/database"
-
-function getErrorMessage(err: unknown, fallback: string): string {
-  if (err && typeof err === "object") {
-    const body = (err as { body?: { message?: string } }).body
-    if (body?.message) return body.message
-    const message = (err as { message?: string }).message
-    if (message) return message
-  }
-  return fallback
-}
+import { getServerErrorMessage } from "@/lib/errors"
 
 export const getUsersFn = createServerFn({ method: "GET" })
+  .middleware([adminMiddleware])
   .validator(readUsersInputSchema)
   .handler(async ({ data }): Promise<UsersPublic> => {
-    await requireAdminSession()
     const skip = data?.skip ?? 0
     const limit = data?.limit ?? 100
 
@@ -58,9 +50,9 @@ export const getUsersFn = createServerFn({ method: "GET" })
   })
 
 export const createUserFn = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
   .validator(createUserInputSchema)
   .handler(async ({ data }): Promise<UserPublic> => {
-    await requireAdminSession()
     const headers = getRequestHeaders()
 
     const email = data.email.trim().toLowerCase()
@@ -102,7 +94,10 @@ export const createUserFn = createServerFn({ method: "POST" })
           username: email,
           password: data.password,
         }).catch((err) => {
-          console.error("[email] Failed to send new account email:", err)
+          console.error(
+            `[email] Failed to send new account email to ${maskEmail(email)}:`,
+            err,
+          )
         })
       }
 
@@ -112,14 +107,14 @@ export const createUserFn = createServerFn({ method: "POST" })
 
       return toUserPublic(updated)
     } catch (err) {
-      throw new Error(getErrorMessage(err, "Failed to create user"))
+      throw new Error(getServerErrorMessage(err, "Failed to create user"))
     }
   })
 
 export const updateUserFn = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
   .validator(updateUserInputSchema)
   .handler(async ({ data }): Promise<UserPublic> => {
-    await requireAdminSession()
     const headers = getRequestHeaders()
 
     const existing = await db.query.users.findFirst({
@@ -149,7 +144,9 @@ export const updateUserFn = createServerFn({ method: "POST" })
           headers,
         })
       } catch (err) {
-        throw new Error(getErrorMessage(err, "Failed to update user password"))
+        throw new Error(
+          getServerErrorMessage(err, "Failed to update user password"),
+        )
       }
     }
 
@@ -176,6 +173,11 @@ export const updateUserFn = createServerFn({ method: "POST" })
       .where(eq(users.id, data.user_id))
       .returning()
 
+    // Revoke all active sessions when an admin deactivates/bans a user
+    if (data.body.is_active === false) {
+      await db.delete(sessions).where(eq(sessions.userId, data.user_id))
+    }
+
     if (!updated) {
       throw new Error("Failed to update user")
     }
@@ -184,9 +186,10 @@ export const updateUserFn = createServerFn({ method: "POST" })
   })
 
 export const deleteUserFn = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
   .validator(deleteUserInputSchema)
-  .handler(async ({ data }) => {
-    const session = await requireAdminSession()
+  .handler(async ({ data, context }) => {
+    const { session } = context
     if (data.user_id === session.user.id) {
       throw new Error("Super users are not allowed to delete themselves")
     }
@@ -203,12 +206,14 @@ export const deleteUserFn = createServerFn({ method: "POST" })
   })
 
 export const updateUserMeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator(updateUserMeInputSchema)
-  .handler(async ({ data }): Promise<UserPublic> => {
-    const session = await requireSession()
+  .handler(async ({ data, context }): Promise<UserPublic> => {
+    const { session } = context
 
     const nextEmail = data.email?.trim().toLowerCase()
-    if (nextEmail && nextEmail !== session.user.email) {
+    const emailChanged = Boolean(nextEmail && nextEmail !== session.user.email)
+    if (emailChanged && nextEmail) {
       const conflict = await db.query.users.findFirst({
         where: { email: nextEmail },
       })
@@ -225,6 +230,9 @@ export const updateUserMeFn = createServerFn({ method: "POST" })
     }
     if (nextEmail !== undefined && nextEmail !== null) {
       updateValues.email = nextEmail
+      if (emailChanged && env.REQUIRE_EMAIL_VERIFICATION) {
+        updateValues.emailVerified = false
+      }
     }
 
     const [updated] = await db
@@ -241,9 +249,9 @@ export const updateUserMeFn = createServerFn({ method: "POST" })
   })
 
 export const updatePasswordMeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator(updatePasswordMeInputSchema)
   .handler(async ({ data }) => {
-    await requireSession()
     const headers = getRequestHeaders()
 
     if (data.current_password === data.new_password) {
@@ -255,19 +263,20 @@ export const updatePasswordMeFn = createServerFn({ method: "POST" })
         body: {
           currentPassword: data.current_password,
           newPassword: data.new_password,
-          revokeOtherSessions: false,
+          revokeOtherSessions: true,
         },
         headers,
       })
       return { message: "Password updated successfully" }
     } catch (err) {
-      throw new Error(getErrorMessage(err, "Incorrect password"))
+      throw new Error(getServerErrorMessage(err, "Incorrect password"))
     }
   })
 
-export const deleteUserMeFn = createServerFn({ method: "POST" }).handler(
-  async () => {
-    const session = await requireSession()
+export const deleteUserMeFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const { session } = context
     const headers = getRequestHeaders()
 
     if (session.user.role === "admin") {
@@ -277,5 +286,4 @@ export const deleteUserMeFn = createServerFn({ method: "POST" }).handler(
     await auth.api.signOut({ headers }).catch(() => {})
     await db.delete(users).where(eq(users.id, session.user.id))
     return { message: "User deleted successfully" }
-  },
-)
+  })

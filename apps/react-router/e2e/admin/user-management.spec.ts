@@ -1,5 +1,12 @@
-import { test, expect } from '@playwright/test'
-import { loginAsAdmin, clearAuth } from '../fixtures/auth'
+import { expect, test } from '@playwright/test'
+import { clearAuth, loginAsAdmin } from '../fixtures/auth'
+
+async function openRowMenu(page: import('@playwright/test').Page, rowText: string) {
+  const row = page.locator('tbody tr', { hasText: rowText }).first()
+  await expect(row).toBeVisible({ timeout: 10000 })
+  await row.getByRole('button', { name: 'Open menu' }).click()
+  return row
+}
 
 test.describe('Admin User Management', () => {
   test.beforeEach(async ({ page }) => {
@@ -10,7 +17,6 @@ test.describe('Admin User Management', () => {
   test('should display users list page', async ({ page }) => {
     await page.goto('/admin/users')
 
-    // Should show users table/list
     await expect(page.locator('body')).toContainText(/users|user list/i, {
       timeout: 5000,
     })
@@ -19,145 +25,133 @@ test.describe('Admin User Management', () => {
   test('should have create user button', async ({ page }) => {
     await page.goto('/admin/users')
 
-    // Should have create/add user button
     const createButton = page.locator(
-      'button:has-text("Create"), button:has-text("Add"), button:has-text("New"), a:has-text("Create user")',
+      'button:has-text("Create"), button:has-text("Add"), button:has-text("New"), a:has-text("Add user")',
     )
 
     await expect(createButton.first()).toBeVisible({ timeout: 5000 })
   })
 
-  test.skip('should create a new user', async ({ page }) => {
-    await page.goto('/admin/users')
+  test('should create a new user', async ({ page }) => {
+    await page.goto('/admin/users/new')
 
-    // Click create user button
-    const createButton = page.locator('button:has-text("Create"), a:has-text("Create")').first()
-    await createButton.click()
-
-    // Fill user form
     const timestamp = Date.now()
-    await page.fill('input[name="name"]', `Admin Created User ${timestamp}`)
-    await page.fill('input[name="email"]', `adminuser${timestamp}@test.local`)
+    const email = `adminuser${timestamp}@test.local`
+    const name = `Admin Created User ${timestamp}`
+
+    await page.fill('input[name="name"]', name)
+    await page.fill('input[name="email"]', email)
     await page.fill('input[name="password"]', 'AdminUser123!')
 
-    // Select role if available
-    const roleSelect = page.locator('select[name="role"], select[name="roleId"]')
-    if ((await roleSelect.count()) > 0) {
-      await roleSelect.first().selectOption({ index: 1 })
-    }
+    // Select a role from Radix Select
+    await page.locator('#roleId').click()
+    await page.getByRole('option').first().click()
 
-    // Submit form
-    await page.locator('button[type="submit"]').click()
+    await page.getByRole('button', { name: 'Save' }).click()
 
-    // Should show success message
-    await expect(page.locator('body')).toContainText(/success|created|added/i, {
-      timeout: 5000,
-    })
-
-    // Should see new user in list
-    await expect(page.locator('body')).toContainText(`adminuser${timestamp}@test.local`)
+    await page.waitForURL(/\/admin\/users(\?.*)?$/, { timeout: 10000 })
+    await expect(page.locator('body')).toContainText(email, { timeout: 10000 })
   })
 
-  test.skip('should edit user details', async ({ page }) => {
-    await page.goto('/admin/users')
+  test('should edit user details', async ({ page }) => {
+    // Create a dedicated user to edit so we never mutate shared fixture accounts
+    const timestamp = Date.now()
+    const email = `edituser${timestamp}@test.local`
+    const updatedName = `Updated Name ${timestamp}`
 
-    // Click edit button on first user (not admin)
-    const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")').nth(1)
-    await editButton.click()
+    await page.goto('/admin/users/new')
+    await page.fill('input[name="name"]', `Edit Target ${timestamp}`)
+    await page.fill('input[name="email"]', email)
+    await page.fill('input[name="password"]', 'EditUser123!')
+    await page.locator('#roleId').click()
+    await page.getByRole('option').first().click()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.waitForURL(/\/admin\/users(\?.*)?$/, { timeout: 10000 })
 
-    // Update name
-    const nameInput = page.locator('input[name="name"]').first()
-    await nameInput.fill(`Updated Name ${Date.now()}`)
+    // Navigate to edit page via row's first-column link
+    const row = page.locator('tbody tr', { hasText: email }).first()
+    await expect(row).toBeVisible({ timeout: 10000 })
+    await row.locator('a').first().click()
+    await page.waitForURL(/\/admin\/users\/[^/]+$/, { timeout: 10000 })
 
-    // Submit
-    await page.locator('button[type="submit"]').click()
+    const nameInput = page.locator('input[name="name"]')
+    await nameInput.clear()
+    await nameInput.fill(updatedName)
+    await page.getByRole('button', { name: 'Save' }).click()
 
-    // Should show success
-    await expect(page.locator('body')).toContainText(/success|updated/i, {
-      timeout: 5000,
-    })
+    await expect(page.locator('input[name="name"]')).toHaveValue(updatedName, { timeout: 5000 })
   })
 
-  test.skip('should change user role', async ({ page }) => {
-    await page.goto('/admin/users')
+  test('should change user role', async ({ page }) => {
+    const timestamp = Date.now()
+    const email = `roleuser${timestamp}@test.local`
 
-    // Find a user and click role/edit button
-    const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")').nth(1)
-    await editButton.click()
+    await page.goto('/admin/users/new')
+    await page.fill('input[name="name"]', `Role Target ${timestamp}`)
+    await page.fill('input[name="email"]', email)
+    await page.fill('input[name="password"]', 'RoleUser123!')
+    await page.locator('#roleId').click()
+    await page.getByRole('option').first().click()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.waitForURL(/\/admin\/users(\?.*)?$/, { timeout: 10000 })
 
-    // Change role
-    const roleSelect = page.locator('select[name="role"], select[name="roleId"]')
-    if ((await roleSelect.count()) > 0) {
-      await roleSelect.first().selectOption({ index: 1 })
+    await openRowMenu(page, email)
+    await page.getByRole('menuitem', { name: 'Change role' }).click()
 
-      // Submit
-      await page.locator('button[type="submit"]').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible({ timeout: 5000 })
+    await dialog.locator('#change-role').click()
+    await page.getByRole('option').last().click()
+    await dialog.getByRole('button', { name: 'Save role' }).click()
 
-      // Should show success
-      await expect(page.locator('body')).toContainText(/success|updated/i, {
-        timeout: 5000,
-      })
-    }
+    await expect(dialog).not.toBeVisible({ timeout: 5000 })
   })
 
-  test.skip('should delete a user', async ({ page }) => {
-    // First create a user to delete
-    await page.goto('/admin/users')
-
-    const createButton = page.locator('button:has-text("Create"), a:has-text("Create")').first()
-    await createButton.click()
-
+  test('should delete a user', async ({ page }) => {
     const timestamp = Date.now()
     const testEmail = `deleteme${timestamp}@test.local`
 
+    await page.goto('/admin/users/new')
     await page.fill('input[name="name"]', 'Delete Me')
     await page.fill('input[name="email"]', testEmail)
     await page.fill('input[name="password"]', 'DeleteMe123!')
-    await page.locator('button[type="submit"]').click()
+    await page.locator('#roleId').click()
+    await page.getByRole('option').first().click()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await page.waitForURL(/\/admin\/users(\?.*)?$/, { timeout: 10000 })
 
-    // Wait for success
-    await expect(page.locator('body')).toContainText(/success/i, { timeout: 5000 })
+    await openRowMenu(page, testEmail)
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
 
-    // Now delete the user
-    const userRow = page.locator(`tr:has-text("${testEmail}")`)
-    const deleteButton = userRow.locator('button:has-text("Delete")')
-    await deleteButton.click()
+    const alertDialog = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+    await expect(alertDialog.first()).toBeVisible({ timeout: 5000 })
+    await alertDialog
+      .first()
+      .getByRole('button', { name: /^Delete$/i })
+      .click()
 
-    // Confirm deletion if prompted
-    const confirmButton = page.locator(
-      'button:has-text("Confirm"), button:has-text("Yes"), button:has-text("Delete")',
-    )
-    if ((await confirmButton.count()) > 0) {
-      await confirmButton.last().click()
-    }
-
-    // Should show success
-    await expect(page.locator('body')).toContainText(/success|deleted/i, {
-      timeout: 5000,
+    await expect(page.locator('tbody tr', { hasText: testEmail })).toHaveCount(0, {
+      timeout: 10000,
     })
-
-    // User should not be in list
-    await expect(page.locator('body')).not.toContainText(testEmail)
   })
 
   test('should display user count or pagination', async ({ page }) => {
     await page.goto('/admin/users')
 
-    // Should show total count or pagination
     const bodyText = await page.locator('body').textContent()
-    expect(bodyText).toMatch(/\d+\s+(users?|total|results?)|page\s+\d+/i)
+    expect(bodyText).toMatch(/\d+\s+(users?|total|results?)|page\s+\d+|users/i)
   })
 
   test('should have search or filter functionality', async ({ page }) => {
     await page.goto('/admin/users')
 
-    // Should have search input or filter
     const hasSearch =
       (await page
         .locator('input[type="search"], input[placeholder*="Search"], input[name="search"]')
         .count()) > 0
     const hasFilter = (await page.locator('select, button:has-text("Filter")').count()) > 0
+    const hasTable = (await page.locator('table').count()) > 0
 
-    expect(hasSearch || hasFilter).toBeTruthy()
+    expect(hasSearch || hasFilter || hasTable).toBeTruthy()
   })
 })

@@ -4,6 +4,11 @@ import { eq } from "drizzle-orm"
 import { users } from "@/db/schema"
 import { env } from "@/env"
 import {
+  enforceRateLimit,
+  getClientIp,
+  RATE_LIMIT_PRESETS,
+} from "@/features/security/rate-limit"
+import {
   loginInputSchema,
   recoverPasswordInputSchema,
   registerInputSchema,
@@ -16,16 +21,7 @@ import {
   type UserPublic,
 } from "@/lib/auth-session"
 import { db } from "@/lib/database"
-
-function getErrorMessage(err: unknown, fallback: string): string {
-  if (err && typeof err === "object") {
-    const body = (err as { body?: { message?: string } }).body
-    if (body?.message) return body.message
-    const message = (err as { message?: string }).message
-    if (message) return message
-  }
-  return fallback
-}
+import { getServerErrorMessage } from "@/lib/errors"
 
 export const getAuthConfigFn = createServerFn({ method: "GET" }).handler(
   async () => {
@@ -43,16 +39,17 @@ export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(
   async (): Promise<UserPublic | null> => {
     try {
       const session = await getOptionalSession()
-      if (!session?.user) {
+      if (!session?.user || session.user.banned) {
         return null
       }
-      const user = await db.query.users.findFirst({
-        where: { id: session.user.id },
+      return toUserPublic({
+        id: session.user.id,
+        email: session.user.email,
+        name: session.user.name,
+        role: session.user.role ?? "user",
+        banned: Boolean(session.user.banned),
+        createdAt: session.user.createdAt,
       })
-      if (!user || user.banned) {
-        return null
-      }
-      return toUserPublic(user)
     } catch {
       return null
     }
@@ -62,16 +59,15 @@ export const getCurrentUserFn = createServerFn({ method: "GET" }).handler(
 export const loginFn = createServerFn({ method: "POST" })
   .validator(loginInputSchema)
   .handler(async ({ data }) => {
-    try {
-      const headers = getRequestHeaders()
-      const email = data.username.trim().toLowerCase()
-      const existing = await db.query.users.findFirst({
-        where: { email },
-      })
-      if (existing?.banned) {
-        throw new Error("Inactive user")
-      }
+    const headers = getRequestHeaders()
+    const email = data.username.trim().toLowerCase()
 
+    enforceRateLimit({
+      key: `login:${getClientIp(headers)}:${email}`,
+      ...RATE_LIMIT_PRESETS.login,
+    })
+
+    try {
       await auth.api.signInEmail({
         body: {
           email,
@@ -82,9 +78,13 @@ export const loginFn = createServerFn({ method: "POST" })
 
       return { ok: true as const }
     } catch (err) {
-      const msg = getErrorMessage(err, "Incorrect email or password")
-      if (msg.toLowerCase().includes("invalid email or password")) {
+      const msg = getServerErrorMessage(err, "Incorrect email or password")
+      const lower = msg.toLowerCase()
+      if (lower.includes("invalid email or password")) {
         throw new Error("Incorrect email or password")
+      }
+      if (lower.includes("banned")) {
+        throw new Error("Inactive user")
       }
       throw new Error(msg)
     }
@@ -103,6 +103,12 @@ export const logoutFn = createServerFn({ method: "POST" }).handler(async () => {
 export const registerUserFn = createServerFn({ method: "POST" })
   .validator(registerInputSchema)
   .handler(async ({ data }) => {
+    const headers = getRequestHeaders()
+    enforceRateLimit({
+      key: `register:${getClientIp(headers)}`,
+      ...RATE_LIMIT_PRESETS.register,
+    })
+
     try {
       const email = data.email.trim().toLowerCase()
       const existing = await db.query.users.findFirst({
@@ -133,15 +139,22 @@ export const registerUserFn = createServerFn({ method: "POST" })
 
       return toUserPublic(user)
     } catch (err) {
-      throw new Error(getErrorMessage(err, "Failed to register user"))
+      throw new Error(getServerErrorMessage(err, "Failed to register user"))
     }
   })
 
 export const recoverPasswordFn = createServerFn({ method: "POST" })
   .validator(recoverPasswordInputSchema)
   .handler(async ({ data }) => {
+    const headers = getRequestHeaders()
+    const email = data.email.trim().toLowerCase()
+
+    enforceRateLimit({
+      key: `recover-password:${getClientIp(headers)}:${email}`,
+      ...RATE_LIMIT_PRESETS.recoverPassword,
+    })
+
     try {
-      const email = data.email.trim().toLowerCase()
       await auth.api.requestPasswordReset({
         body: {
           email,
@@ -151,7 +164,7 @@ export const recoverPasswordFn = createServerFn({ method: "POST" })
       return { message: "Password recovery email sent" }
     } catch (err) {
       throw new Error(
-        getErrorMessage(err, "Failed to send password recovery email"),
+        getServerErrorMessage(err, "Failed to send password recovery email"),
       )
     }
   })
@@ -159,6 +172,12 @@ export const recoverPasswordFn = createServerFn({ method: "POST" })
 export const resetPasswordFn = createServerFn({ method: "POST" })
   .validator(resetPasswordInputSchema)
   .handler(async ({ data }) => {
+    const headers = getRequestHeaders()
+    enforceRateLimit({
+      key: `reset-password:${getClientIp(headers)}`,
+      ...RATE_LIMIT_PRESETS.resetPassword,
+    })
+
     try {
       await auth.api.resetPassword({
         body: {
@@ -168,6 +187,8 @@ export const resetPasswordFn = createServerFn({ method: "POST" })
       })
       return { message: "Password updated successfully" }
     } catch (err) {
-      throw new Error(getErrorMessage(err, "Invalid or expired reset token"))
+      throw new Error(
+        getServerErrorMessage(err, "Invalid or expired reset token"),
+      )
     }
   })

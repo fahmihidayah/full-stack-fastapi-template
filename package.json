@@ -11,6 +11,7 @@
     "dev:backend": "turbo run dev --filter=backend-fastapi",
     "dev:frontend": "turbo run dev --filter=frontend-tanstack",
     "dev:tanstack": "turbo run dev --filter=fullstack-tanstack",
+    "dev:sveltekit": "turbo run dev --filter=fullstack-sveltekit",
     "dev:react-router": "turbo run dev --filter=starter-app",
     "dev:django": "turbo run dev --filter=django-web",
     "db:init": "bash scripts/init-dbs.sh",
@@ -24,6 +25,7 @@
     "sync": "uv sync",
     "email:dev": "bun run --filter emails dev",
     "email:export": "bun run --filter emails export",
+    "email:export:sveltekit": "bun run --filter emails export:sveltekit",
     "generate-client": "bash scripts/generate-client.sh"
   },
   "devDependencies": {

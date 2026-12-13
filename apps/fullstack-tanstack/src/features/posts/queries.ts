@@ -1,9 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
-import {
-  getCategoriesFn,
-  getPostFn,
-  getPostsFn,
-} from "@/features/posts/server/posts.functions"
+import { getCategoriesFn } from "@/features/categories/server/categories.functions"
+import { getPostFn, getPostsFn } from "@/features/posts/server/posts.functions"
 import type { PostStatus } from "@/features/posts/types"
 
 export const POSTS_PAGE_SIZE = 10

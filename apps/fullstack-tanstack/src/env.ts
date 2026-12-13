@@ -14,6 +14,7 @@ const optionalString = z
   .transform((val) => (val && val.trim().length > 0 ? val.trim() : undefined))
 
 const portNumber = z.coerce.number().int().min(1).max(65535)
+const positiveInt = z.coerce.number().int().positive()
 
 export const env = createEnv({
   server: {
@@ -24,10 +25,16 @@ export const env = createEnv({
 
     // Database
     DATABASE_URL: z.string().url(),
+    DB_POOL_MAX: positiveInt.default(10),
+    DB_IDLE_TIMEOUT_SECONDS: positiveInt.default(20),
+    DB_CONNECT_TIMEOUT_SECONDS: positiveInt.default(10),
 
     // Better Auth
     BETTER_AUTH_SECRET: z.string().min(16),
     BETTER_AUTH_URL: z.string().url().default("http://localhost:3000"),
+
+    // Security
+    RATE_LIMIT_ENABLED: booleanString.default(true),
 
     // Optional: Google OAuth
     GOOGLE_AUTH_ENABLED: booleanString.default(false),
@@ -53,17 +60,13 @@ export const env = createEnv({
       .or(z.literal(""))
       .transform((val) => val || undefined),
     EMAILS_FROM_NAME: optionalString,
-    EMAIL_RESET_TOKEN_EXPIRE_HOURS: z.coerce
-      .number()
-      .int()
-      .positive()
-      .default(48),
+    EMAIL_RESET_TOKEN_EXPIRE_HOURS: positiveInt.default(48),
     REQUIRE_EMAIL_VERIFICATION: booleanString.default(false),
 
     // Media storage (local filesystem)
     MEDIA_LOCAL_DIR: z.string().min(1).default("./uploads"),
     MEDIA_LOCAL_BASE_URL: optionalString,
-    MEDIA_MAX_FILE_SIZE_MB: z.coerce.number().int().positive().default(20),
+    MEDIA_MAX_FILE_SIZE_MB: positiveInt.default(20),
   },
   clientPrefix: "VITE_",
   client: {},
@@ -85,6 +88,41 @@ export function validateGoogleAuthEnv(config: {
   }
 }
 
+export function validateSmtpEnv(config: {
+  SMTP_USER?: string
+  SMTP_PASSWORD?: string
+}): void {
+  const hasUser = Boolean(config.SMTP_USER)
+  const hasPass = Boolean(config.SMTP_PASSWORD)
+  if (hasUser !== hasPass) {
+    throw new Error(
+      "Invalid environment: SMTP_USER and SMTP_PASSWORD must both be set or both be empty",
+    )
+  }
+}
+
+export function validateProductionEnv(config: {
+  NODE_ENV: "development" | "test" | "production"
+  BETTER_AUTH_SECRET: string
+  FIRST_SUPERUSER_PASSWORD: string
+}): void {
+  if (config.NODE_ENV !== "production") {
+    return
+  }
+  if (config.BETTER_AUTH_SECRET.length < 32) {
+    throw new Error(
+      "Invalid environment: BETTER_AUTH_SECRET must be at least 32 characters in production",
+    )
+  }
+  if (config.FIRST_SUPERUSER_PASSWORD === "changethis") {
+    throw new Error(
+      "Invalid environment: FIRST_SUPERUSER_PASSWORD must not use the default value in production",
+    )
+  }
+}
+
 if (process.env.SKIP_ENV_VALIDATION !== "true") {
   validateGoogleAuthEnv(env)
+  validateSmtpEnv(env)
+  validateProductionEnv(env)
 }

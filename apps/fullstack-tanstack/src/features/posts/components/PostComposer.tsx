@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { uploadMediaFn } from "@/features/media/server/media.functions"
 import {
   categoriesQueryOptions,
   categoryKeys,
@@ -25,7 +26,6 @@ import {
 import {
   createPostFn,
   updatePostFn,
-  uploadMediaFn,
 } from "@/features/posts/server/posts.functions"
 import type { PostPublic, PostStatus } from "@/features/posts/types"
 import useAuth from "@/features/user/hooks/useAuth"

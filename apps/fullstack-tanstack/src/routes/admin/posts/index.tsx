@@ -26,6 +26,27 @@ const postsSearchSchema = z.object({
 
 export const Route = createFileRoute("/admin/posts/")({
   validateSearch: postsSearchSchema,
+  loaderDeps: ({ search }) => ({
+    category: search.category,
+    tab: search.tab,
+    q: search.q,
+    page: search.page,
+  }),
+  loader: async ({ context, deps }) => {
+    const isDrafts = deps.tab === "drafts"
+    await Promise.all([
+      context.queryClient.ensureQueryData(categoriesQueryOptions()),
+      context.queryClient.ensureQueryData(
+        postsQueryOptions({
+          categoryId: deps.category,
+          status: isDrafts ? "draft" : "published",
+          authorId: isDrafts ? context.user.id : undefined,
+          q: deps.q,
+          page: deps.page ?? 1,
+        }),
+      ),
+    ])
+  },
   component: PostsFeedPage,
   head: () => ({
     meta: [

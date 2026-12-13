@@ -1,7 +1,7 @@
 import { getRequestHeaders } from "@tanstack/react-start/server"
 import type { TUser } from "@/features/user/schemas/db"
 import { auth } from "@/lib/auth"
-import { UNAUTHORIZED_ERROR_PREFIX } from "@/utils"
+import { UNAUTHORIZED_ERROR_PREFIX } from "@/lib/errors"
 
 export interface UserPublic {
   id: string
@@ -18,10 +18,7 @@ export interface UsersPublic {
 }
 
 export function toUserPublic(
-  user: Pick<
-    TUser,
-    "id" | "email" | "name" | "role" | "banned" | "createdAt"
-  > & {
+  user: Pick<TUser, "id" | "email" | "name" | "role" | "banned"> & {
     createdAt?: Date | string | null
   },
 ): UserPublic {

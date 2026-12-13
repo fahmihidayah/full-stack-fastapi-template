@@ -1,5 +1,4 @@
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 import {
   createRootRouteWithContext,
   HeadContent,
@@ -7,14 +6,29 @@ import {
   Scripts,
   useRouter,
 } from "@tanstack/react-router"
-import { TanStackRouterDevtools } from "@tanstack/react-router-devtools"
-import type { ReactNode } from "react"
+import { lazy, type ReactNode, Suspense } from "react"
 import ErrorComponent from "@/components/Common/ErrorComponent"
 import NotFound from "@/components/Common/NotFound"
 import { LanguageProvider } from "@/components/language-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import appCss from "@/index.css?url"
+
+const TanStackRouterDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import("@tanstack/react-router-devtools").then((mod) => ({
+        default: mod.TanStackRouterDevtools,
+      })),
+    )
+  : () => null
+
+const ReactQueryDevtools = import.meta.env.DEV
+  ? lazy(() =>
+      import("@tanstack/react-query-devtools").then((mod) => ({
+        default: mod.ReactQueryDevtools,
+      })),
+    )
+  : () => null
 
 export interface RouterContext {
   queryClient: QueryClient
@@ -25,7 +39,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0" },
-      { title: "Full Stack FastAPI Project" },
+      { title: "Full Stack TanStack Project" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -52,8 +66,12 @@ function RootComponent() {
           <QueryClientProvider client={queryClient}>
             <Outlet />
             <Toaster richColors closeButton />
-            <TanStackRouterDevtools position="bottom-right" />
-            <ReactQueryDevtools initialIsOpen={false} />
+            {import.meta.env.DEV && (
+              <Suspense fallback={null}>
+                <TanStackRouterDevtools position="bottom-right" />
+                <ReactQueryDevtools initialIsOpen={false} />
+              </Suspense>
+            )}
           </QueryClientProvider>
         </LanguageProvider>
       </ThemeProvider>

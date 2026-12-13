@@ -35,10 +35,7 @@ export const media = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [
-    index("media_storage_key_idx").on(table.storageKey),
-    index("media_owner_id_idx").on(table.ownerId),
-  ],
+  (table) => [index("media_owner_id_idx").on(table.ownerId)],
 )
 
 export type TMedia = typeof media.$inferSelect

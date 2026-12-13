@@ -38,7 +38,7 @@ function UserSettings() {
     },
   ]
   const finalTabs = currentUser?.is_superuser
-    ? tabsConfig.slice(0, 3)
+    ? tabsConfig.slice(0, 2)
     : tabsConfig
 
   if (!currentUser) {

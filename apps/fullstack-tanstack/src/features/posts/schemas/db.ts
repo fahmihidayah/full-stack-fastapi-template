@@ -42,6 +42,8 @@ export const posts = pgTable(
   (table) => [
     index("posts_category_id_idx").on(table.categoryId),
     index("posts_author_id_idx").on(table.authorId),
+    index("posts_status_created_at_idx").on(table.status, table.createdAt),
+    index("posts_author_status_idx").on(table.authorId, table.status),
   ],
 )
 

@@ -1,19 +1,10 @@
+import { isSafeUrl } from "@/lib/url"
+
 const ALLOWED_SCHEMES = new Set(["http:", "https:", "mailto:", "tel:"])
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const SCHEME_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):/
 
-export function isSafeUrl(url: string): boolean {
-  const trimmed = url.trim()
-  if (!trimmed) {
-    return false
-  }
-  const schemeMatch = SCHEME_RE.exec(trimmed)
-  if (!schemeMatch) {
-    // Relative URL (e.g. /api/v1/media/..., #anchor, ./path)
-    return !trimmed.startsWith("//")
-  }
-  return ALLOWED_SCHEMES.has(`${schemeMatch[1].toLowerCase()}:`)
-}
+export { isSafeUrl }
 
 export function normalizeLinkUrl(raw: string): string | null {
   const trimmed = raw.trim()
@@ -45,9 +36,5 @@ export function normalizeLinkUrl(raw: string): string | null {
 }
 
 export function resolveMediaUrl(url: string): string {
-  if (url.startsWith("/") && !url.startsWith("//")) {
-    const base = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "")
-    return `${base}${url}`
-  }
   return url
 }

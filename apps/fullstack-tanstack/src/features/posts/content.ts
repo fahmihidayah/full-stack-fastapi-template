@@ -1,38 +1,15 @@
+import { isSafeUrl } from "@/lib/url"
+
 export const MAX_CONTENT_LENGTH = 1_000_000
 export const EXCERPT_LENGTH = 200
 export const WORDS_PER_MINUTE = 200
 
-const ALLOWED_URL_SCHEMES = new Set(["http:", "https:", "mailto:", "tel:"])
 const URL_KEYS_BY_NODE_TYPE: Record<string, string> = {
   link: "url",
   autolink: "url",
   image: "src",
 }
 const INLINE_ELEMENT_TYPES = new Set(["link", "autolink"])
-
-function isSafeUrl(value: unknown): boolean {
-  if (typeof value !== "string") return false
-  const stripped = value.trim()
-  if (!stripped) return false
-
-  // Relative URLs (starting with /, ./, ../, #) are allowed
-  if (
-    stripped.startsWith("/") ||
-    stripped.startsWith("./") ||
-    stripped.startsWith("../") ||
-    stripped.startsWith("#")
-  ) {
-    return true
-  }
-
-  try {
-    const parsed = new URL(stripped)
-    return ALLOWED_URL_SCHEMES.has(parsed.protocol.toLowerCase())
-  } catch {
-    // Reject strings with an explicit scheme like javascript: or data:
-    return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(stripped)
-  }
-}
 
 export function validateContent(content: string): string {
   if (content.length > MAX_CONTENT_LENGTH) {

@@ -5,11 +5,22 @@ import {
   PostNotFound,
   PostSkeleton,
 } from "@/features/posts/components/PostStates"
-import { postQueryOptions } from "@/features/posts/queries"
+import {
+  categoriesQueryOptions,
+  postQueryOptions,
+} from "@/features/posts/queries"
 import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/admin/posts/$postId/edit")({
+  loader: async ({ context, params }) => {
+    await Promise.all([
+      context.queryClient
+        .ensureQueryData(postQueryOptions(params.postId))
+        .catch(() => undefined),
+      context.queryClient.ensureQueryData(categoriesQueryOptions()),
+    ])
+  },
   component: EditPostPage,
   head: () => ({
     meta: [

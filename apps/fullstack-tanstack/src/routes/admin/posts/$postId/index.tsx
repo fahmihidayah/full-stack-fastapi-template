@@ -15,6 +15,11 @@ import useAuth from "@/features/user/hooks/useAuth"
 import { m } from "@/paraglide/messages"
 
 export const Route = createFileRoute("/admin/posts/$postId/")({
+  loader: async ({ context, params }) => {
+    await context.queryClient
+      .ensureQueryData(postQueryOptions(params.postId))
+      .catch(() => undefined)
+  },
   component: PostDetailPage,
 })
 
