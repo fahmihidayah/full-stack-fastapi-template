@@ -38,6 +38,7 @@ func RegisterHTTPEndPoints(
 			r.Use(rateLimiter.Middleware)
 		}
 		r.Post("/api/v1/login/access-token", h.LoginAccessToken)
+		r.Post("/api/v1/login/refresh", h.RefreshToken)
 		r.Post("/api/v1/password-recovery/{email}", h.RecoverPassword)
 		r.Post("/api/v1/reset-password/", h.ResetPassword)
 		r.Post("/api/v1/reset-password", h.ResetPassword)
@@ -50,6 +51,8 @@ func RegisterHTTPEndPoints(
 			r.Use(authMW)
 		}
 		r.Post("/api/v1/login/test-token", h.TestToken)
+		r.Post("/api/v1/logout", h.Logout)
+		r.Post("/api/v1/logout/", h.Logout)
 
 		r.Route("/api/v1/users", func(ur chi.Router) {
 			ur.Get("/me", h.ReadUserMe)
@@ -149,6 +152,38 @@ func (h *Handler) LoginAccessToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond.JSON(w, http.StatusOK, tok)
+}
+
+// RefreshToken rotates a valid opaque refresh token and returns a new access + refresh token pair.
+func (h *Handler) RefreshToken(w http.ResponseWriter, r *http.Request) {
+	var req RefreshTokenRequest
+	if err := request.DecodeJSON(w, r, &req); err != nil {
+		writeDetail(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	tok, err := h.service.Refresh(r.Context(), req.RefreshToken)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, tok)
+}
+
+// Logout revokes the provided refresh token (or all refresh tokens for the authenticated user).
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	actor, _ := middleware.AuthUserFromContext(r.Context())
+	var req LogoutRequest
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := request.DecodeJSON(w, r, &req); err != nil {
+			writeDetail(w, http.StatusBadRequest, "Invalid JSON payload")
+			return
+		}
+	}
+	if err := h.service.Logout(r.Context(), actor, req.RefreshToken); err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]string{"message": "Logged out successfully"})
 }
 
 // TestToken validates the current Bearer JWT access token.
@@ -545,6 +580,8 @@ func writeDetail(w http.ResponseWriter, status int, detail string) {
 
 func handleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
+	case errors.Is(err, ErrInvalidRefreshToken):
+		writeDetail(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, ErrInvalidCredentials), errors.Is(err, ErrInvalidResetToken):
 		writeDetail(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrInactiveUser), errors.Is(err, ErrInvalidPassword), errors.Is(err, ErrInvalidEmail), errors.Is(err, ErrSamePassword):

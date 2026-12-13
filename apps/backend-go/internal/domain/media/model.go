@@ -49,7 +49,6 @@ type UpdateRequest struct {
 	AltText  *string `json:"alt_text,omitempty"`
 }
 
-type ConvertWebPRequest struct {
-	Quality  *int `json:"quality,omitempty"`
-	Lossless bool `json:"lossless"`
-}
+// ConvertWebPRequest is accepted for FastAPI client compatibility.
+// Note: backend-go uses pure-Go lossless WebP encoding (CGO_ENABLED=0), so lossy quality tuning is not applied.
+type ConvertWebPRequest struct{}

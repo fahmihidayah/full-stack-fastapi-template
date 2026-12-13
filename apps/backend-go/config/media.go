@@ -7,8 +7,7 @@ import (
 type Media struct {
 	StorageBackend          string `split_words:"true" default:"local"` // "local" or "s3"
 	MaxFileSizeMB           int64  `split_words:"true" default:"10"`
-	AutoConvertImagesToWebP bool   `split_words:"true" default:"false"`
-	WebPQuality             int    `split_words:"true" default:"80"`
+	AutoConvertImagesToWebP bool   `split_words:"true" default:"false"` // pure-Go lossless WebP (CGO_ENABLED=0)
 
 	LocalDir     string `split_words:"true" default:"uploads"`
 	LocalBaseURL string `split_words:"true" default:""`

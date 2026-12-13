@@ -41,7 +41,8 @@ func ExtractImageDimensions(data []byte) (width, height int, ok bool) {
 	return cfg.Width, cfg.Height, true
 }
 
-// ConvertToWebP decodes a raster image (PNG, JPEG, GIF, WebP) and encodes it to pure-Go WebP.
+// ConvertToWebP decodes a raster image (PNG, JPEG, GIF, WebP) and encodes it to pure-Go lossless WebP
+// (preserving CGO_ENABLED=0 static builds without libwebp).
 func ConvertToWebP(data []byte) (webpBytes []byte, width, height int, err error) {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {

@@ -11,7 +11,8 @@ import (
 
 type Auth struct {
 	SecretKey                string        `split_words:"true" default:"changethis"`
-	AccessTokenExpire        time.Duration `split_words:"true" default:"192h"` // 8 days
+	AccessTokenExpire        time.Duration `split_words:"true" default:"30m"`
+	RefreshTokenExpire       time.Duration `split_words:"true" default:"168h"` // 7 days
 	PasswordResetTokenExpire time.Duration `split_words:"true" default:"48h"`
 	RateLimitRequests        int           `split_words:"true" default:"30"`
 	RateLimitWindow          time.Duration `split_words:"true" default:"1m"`

@@ -26,6 +26,8 @@ type (
 	UserUpdate              user.UpdateUserRequest
 	UpdatePassword          user.UpdatePasswordRequest
 	NewPassword             user.ResetPasswordRequest
+	RefreshTokenRequest     user.RefreshTokenRequest
+	LogoutRequest           user.LogoutRequest
 	PrivateUserCreate       user.PrivateCreateRequest
 	PostCreate              post.CreateRequest
 	CategoryPublic          category.Category
@@ -83,6 +85,27 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 		Summary:     "Login Access Token",
 		Tags:        []string{"login"},
 	}, func(_ context.Context, _ *loginInput) (*struct{ Body user.Token }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "login-refresh_token",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/login/refresh",
+		Summary:     "Refresh Access Token",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *struct{ Body RefreshTokenRequest }) (*struct{ Body user.Token }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "login-logout",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/logout",
+		Summary:     "Logout",
+		Tags:        []string{"login"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{ Body LogoutRequest }) (*struct{ Body Message }, error) {
+		return nil, nil
+	})
 
 	huma.Register(api, huma.Operation{
 		OperationID: "login-test_token",
@@ -438,6 +461,7 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 		Method:      http.MethodPost,
 		Path:        "/api/v1/media/{id}/convert-webp",
 		Summary:     "Convert Media To Webp",
+		Description: "Convert an existing raster image to pure-Go lossless WebP.",
 		Tags:        []string{"media"},
 		Security:    sec,
 	}, func(_ context.Context, _ *struct {
@@ -491,7 +515,57 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 		})
 	}
 
-	return api.OpenAPI()
+	spec := api.OpenAPI()
+
+	// Align OpenAPI error responses with FastAPI's {"detail": "..."} JSON shape
+	// instead of Huma's default RFC 9457 application/problem+json ErrorModel.
+	detailErrSchema := &huma.Schema{
+		Type: "object",
+		Properties: map[string]*huma.Schema{
+			"detail": {Type: "string", Description: "Human-readable error detail"},
+		},
+		Required: []string{"detail"},
+	}
+	spec.Components.Schemas.Map()["DetailError"] = detailErrSchema
+	delete(spec.Components.Schemas.Map(), "ErrorModel")
+	delete(spec.Components.Schemas.Map(), "ErrorDetail")
+
+	for _, pathItem := range spec.Paths {
+		for _, op := range []*huma.Operation{
+			pathItem.Get, pathItem.Post, pathItem.Put, pathItem.Patch, pathItem.Delete,
+		} {
+			if op == nil || op.Responses == nil {
+				continue
+			}
+			if def, ok := op.Responses["default"]; ok && def != nil {
+				def.Content = map[string]*huma.MediaType{
+					"application/json": {
+						Schema: &huma.Schema{Ref: "#/components/schemas/DetailError"},
+					},
+				}
+			}
+		}
+	}
+
+	// Expose application/json as a secondary content type on /api/v1/login/access-token
+	// while keeping application/x-www-form-urlencoded as the primary OAuth2 / FastAPI default.
+	if loginPath, ok := spec.Paths["/api/v1/login/access-token"]; ok && loginPath.Post != nil && loginPath.Post.RequestBody != nil {
+		loginJSONSchema := &huma.Schema{
+			Type: "object",
+			Properties: map[string]*huma.Schema{
+				"email":    {Type: "string", Format: "email"},
+				"username": {Type: "string"},
+				"password": {Type: "string"},
+			},
+			Required: []string{"password"},
+		}
+		spec.Components.Schemas.Map()["LoginRequest"] = loginJSONSchema
+		loginPath.Post.RequestBody.Content["application/json"] = &huma.MediaType{
+			Schema: &huma.Schema{Ref: "#/components/schemas/LoginRequest"},
+		}
+	}
+
+	return spec
 }
 
 func (s *Server) initOpenAPI() {

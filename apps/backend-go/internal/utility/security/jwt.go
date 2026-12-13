@@ -2,8 +2,10 @@ package security
 
 import (
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -43,6 +45,22 @@ type TokenClaims struct {
 func PasswordFingerprint(hashedPassword string) string {
 	sum := sha256.Sum256([]byte(hashedPassword))
 	return base64.RawURLEncoding.EncodeToString(sum[:12])
+}
+
+// GenerateOpaqueToken returns a cryptographically secure random URL-safe token and its SHA-256 hex digest.
+func GenerateOpaqueToken() (plain string, hash string, err error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", "", err
+	}
+	plain = base64.RawURLEncoding.EncodeToString(buf)
+	return plain, HashOpaqueToken(plain), nil
+}
+
+// HashOpaqueToken returns the hex-encoded SHA-256 hash of an opaque token for safe DB storage.
+func HashOpaqueToken(plain string) string {
+	sum := sha256.Sum256([]byte(plain))
+	return hex.EncodeToString(sum[:])
 }
 
 // CreateToken signs an HS256 JWT with subject, token type, and expiration duration.

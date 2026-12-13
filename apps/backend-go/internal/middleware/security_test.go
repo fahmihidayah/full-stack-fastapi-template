@@ -2,6 +2,7 @@ package middleware_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -81,6 +82,31 @@ func TestRateLimiterAndTrustedProxy(t *testing.T) {
 	rec = httptest.NewRecorder()
 	th.ServeHTTP(rec, r2)
 	assert.Equal(t, http.StatusOK, rec.Code)
+}
+
+type failingRateStore struct{}
+
+func (failingRateStore) Allow(_ context.Context, _ string, _ int, _ time.Duration, _ time.Time) (bool, time.Duration, error) {
+	return false, 0, errors.New("redis unavailable")
+}
+
+func TestRateLimiterFallbackOnStoreError(t *testing.T) {
+	rl := middleware.NewRateLimiterWithStore(failingRateStore{}, 1, time.Minute)
+	h := rl.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	req1 := httptest.NewRequest(http.MethodPost, "/", nil)
+	req1.RemoteAddr = "198.51.100.77:5555"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req1)
+	assert.Equal(t, http.StatusOK, rec.Code)
+
+	req2 := httptest.NewRequest(http.MethodPost, "/", nil)
+	req2.RemoteAddr = "198.51.100.77:5555"
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req2)
+	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
 }
 
 func TestAuthenticateJWTAndRequireSuperuser(t *testing.T) {

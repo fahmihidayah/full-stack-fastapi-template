@@ -24,10 +24,22 @@ func (s *Server) InitDomains() {
 
 	// FastAPI-parity domains (JWT Auth + Users, Email/Utils, Media, Categories, Posts)
 	userRepo := user.NewRepository(s.sqlx)
+	refreshRepo := user.NewRefreshTokenRepository(s.sqlx)
 	authMW := middleware.AuthenticateJWT(s.cfg.Auth.SecretKey, userRepo)
 	optionalAuthMW := middleware.OptionalJWT(s.cfg.Auth.SecretKey, userRepo)
 	superuserMW := middleware.RequireSuperuser
-	authRateLimiter := middleware.NewRateLimiter(
+
+	var rlStore middleware.RateLimitStore
+	switch {
+	case s.cluster != nil:
+		rlStore = middleware.NewRedisRateLimitStore(s.cluster, "ratelimit:auth:")
+	case s.cache != nil:
+		rlStore = middleware.NewRedisRateLimitStore(s.cache, "ratelimit:auth:")
+	default:
+		rlStore = middleware.NewMemoryRateLimitStore()
+	}
+	authRateLimiter := middleware.NewRateLimiterWithStore(
+		rlStore,
 		s.cfg.Auth.RateLimitRequests,
 		s.cfg.Auth.RateLimitWindow,
 		s.cfg.Auth.TrustedProxies...,
@@ -46,7 +58,7 @@ func (s *Server) InitDomains() {
 
 	mediaSvc := s.initMedia(authMW)
 
-	userSvc := user.NewService(userRepo, s.cfg.Auth, mailer, mediaSvc)
+	userSvc := user.NewService(userRepo, s.cfg.Auth, mailer, mediaSvc).WithRefreshTokens(refreshRepo)
 	user.RegisterHTTPEndPoints(s.router, userSvc, authMW, superuserMW, authRateLimiter)
 	if strings.EqualFold(s.cfg.API.Env, "development") {
 		user.RegisterPrivateEndpoints(s.router, userSvc)

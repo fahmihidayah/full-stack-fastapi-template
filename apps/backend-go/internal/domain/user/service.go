@@ -5,8 +5,10 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/mail"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -34,6 +36,7 @@ type MediaCleaner interface {
 
 type Service struct {
 	repo         Repository
+	refreshRepo  RefreshTokenRepository
 	cfg          config.Auth
 	mailer       email.Sender
 	mediaCleaner MediaCleaner
@@ -50,6 +53,19 @@ func NewService(repo Repository, cfg config.Auth, mailer email.Sender, cleaners 
 		mailer:       mailer,
 		mediaCleaner: mc,
 	}
+}
+
+// WithRefreshTokens attaches a RefreshTokenRepository to enable opaque refresh token issuance, rotation, and revocation.
+func (s *Service) WithRefreshTokens(repo RefreshTokenRepository) *Service {
+	s.refreshRepo = repo
+	return s
+}
+
+func (s *Service) refreshTTL() time.Duration {
+	if s.cfg.RefreshTokenExpire > 0 {
+		return s.cfg.RefreshTokenExpire
+	}
+	return 7 * 24 * time.Hour
 }
 
 func validateEmail(raw string) (string, error) {
@@ -99,7 +115,123 @@ func (s *Service) Login(ctx context.Context, emailAddr, password string) (*Token
 	if err != nil {
 		return nil, err
 	}
-	return &Token{AccessToken: tokenStr, TokenType: "bearer"}, nil
+
+	var refreshPlain string
+	if s.refreshRepo != nil {
+		plain, hash, err := security.GenerateOpaqueToken()
+		if err != nil {
+			return nil, err
+		}
+		now := time.Now().UTC()
+		if err := s.refreshRepo.Create(ctx, &RefreshToken{
+			ID:        uuid.New(),
+			UserID:    u.ID,
+			TokenHash: hash,
+			FamilyID:  uuid.New(),
+			ExpiresAt: now.Add(s.refreshTTL()),
+			CreatedAt: now,
+		}); err != nil {
+			return nil, err
+		}
+		refreshPlain = plain
+	}
+
+	return &Token{
+		AccessToken:  tokenStr,
+		RefreshToken: refreshPlain,
+		TokenType:    "bearer",
+	}, nil
+}
+
+// Refresh validates an opaque refresh token, detects reuse attacks (revoking the entire family),
+// rotates the token, and returns a new short-lived access token + fresh refresh token.
+func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (*Token, error) {
+	if s.refreshRepo == nil {
+		return nil, ErrInvalidRefreshToken
+	}
+	raw := strings.TrimSpace(rawRefreshToken)
+	if raw == "" {
+		return nil, ErrInvalidRefreshToken
+	}
+
+	hash := security.HashOpaqueToken(raw)
+	rec, err := s.refreshRepo.GetByHash(ctx, hash)
+	if err != nil {
+		return nil, ErrInvalidRefreshToken
+	}
+
+	// Reuse detection: a previously revoked/rotated token was replayed -> revoke entire family.
+	if rec.RevokedAt != nil {
+		slog.WarnContext(ctx, "refresh_token_reuse_detected",
+			"user_id", rec.UserID.String(),
+			"family_id", rec.FamilyID.String(),
+		)
+		_ = s.refreshRepo.RevokeFamily(ctx, rec.FamilyID)
+		return nil, ErrInvalidRefreshToken
+	}
+
+	now := time.Now().UTC()
+	if now.After(rec.ExpiresAt) {
+		_ = s.refreshRepo.RevokeByHash(ctx, hash)
+		return nil, ErrInvalidRefreshToken
+	}
+
+	u, err := s.repo.GetByID(ctx, rec.UserID)
+	if err != nil {
+		return nil, ErrInvalidRefreshToken
+	}
+	if !u.IsActive {
+		_ = s.refreshRepo.RevokeAllByUser(ctx, u.ID)
+		return nil, ErrInactiveUser
+	}
+
+	nextPlain, nextHash, err := security.GenerateOpaqueToken()
+	if err != nil {
+		return nil, err
+	}
+	nextRec := &RefreshToken{
+		ID:        uuid.New(),
+		UserID:    u.ID,
+		TokenHash: nextHash,
+		FamilyID:  rec.FamilyID,
+		ExpiresAt: now.Add(s.refreshTTL()),
+		CreatedAt: now,
+	}
+	if err := s.refreshRepo.Rotate(ctx, rec.ID, nextHash, nextRec); err != nil {
+		if errors.Is(err, ErrInvalidRefreshToken) {
+			_ = s.refreshRepo.RevokeFamily(ctx, rec.FamilyID)
+		}
+		return nil, err
+	}
+
+	accessTok, err := security.CreateToken(
+		u.ID.String(),
+		security.TokenTypeAccess,
+		s.cfg.SecretKey,
+		s.cfg.AccessTokenExpire,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &Token{
+		AccessToken:  accessTok,
+		RefreshToken: nextPlain,
+		TokenType:    "bearer",
+	}, nil
+}
+
+// Logout revokes the supplied refresh token, or all refresh tokens for the authenticated user if none is provided.
+func (s *Service) Logout(ctx context.Context, actor *middleware.AuthUser, rawRefreshToken string) error {
+	if s.refreshRepo == nil {
+		return nil
+	}
+	if raw := strings.TrimSpace(rawRefreshToken); raw != "" {
+		return s.refreshRepo.RevokeByHash(ctx, security.HashOpaqueToken(raw))
+	}
+	if actor != nil {
+		return s.refreshRepo.RevokeAllByUser(ctx, actor.ID)
+	}
+	return nil
 }
 
 // RecoverPassword dispatches a single-use password reset email if the user exists.
@@ -189,7 +321,13 @@ func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) e
 	if err != nil {
 		return err
 	}
-	return s.repo.UpdatePasswordHash(ctx, u.ID, hashed)
+	if err := s.repo.UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
+		return err
+	}
+	if s.refreshRepo != nil {
+		_ = s.refreshRepo.RevokeAllByUser(ctx, u.ID)
+	}
+	return nil
 }
 
 // Signup creates a standard active non-superuser account.
@@ -359,12 +497,21 @@ func (s *Service) UpdateMyPassword(ctx context.Context, actor *middleware.AuthUs
 	if err != nil {
 		return err
 	}
-	return s.repo.UpdatePasswordHash(ctx, u.ID, hashed)
+	if err := s.repo.UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
+		return err
+	}
+	if s.refreshRepo != nil {
+		_ = s.refreshRepo.RevokeAllByUser(ctx, u.ID)
+	}
+	return nil
 }
 
 func (s *Service) DeleteMe(ctx context.Context, actor *middleware.AuthUser) error {
 	if actor.IsSuperuser {
 		return ErrSuperuserSelfDelete
+	}
+	if s.refreshRepo != nil {
+		_ = s.refreshRepo.RevokeAllByUser(ctx, actor.ID)
 	}
 	if s.mediaCleaner != nil {
 		_ = s.mediaCleaner.DeleteAllByOwner(ctx, actor.ID)
@@ -407,6 +554,9 @@ func (s *Service) UpdateUser(ctx context.Context, targetID uuid.UUID, req Update
 	if err != nil {
 		return nil, err
 	}
+	if s.refreshRepo != nil && (req.Password != nil || (req.IsActive != nil && !*req.IsActive)) {
+		_ = s.refreshRepo.RevokeAllByUser(ctx, u.ID)
+	}
 	pub := ToPublic(updated)
 	return &pub, nil
 }
@@ -414,6 +564,9 @@ func (s *Service) UpdateUser(ctx context.Context, targetID uuid.UUID, req Update
 func (s *Service) DeleteUser(ctx context.Context, actor *middleware.AuthUser, targetID uuid.UUID) error {
 	if actor.ID == targetID {
 		return ErrSuperuserSelfDelete
+	}
+	if s.refreshRepo != nil {
+		_ = s.refreshRepo.RevokeAllByUser(ctx, targetID)
 	}
 	if s.mediaCleaner != nil {
 		_ = s.mediaCleaner.DeleteAllByOwner(ctx, targetID)

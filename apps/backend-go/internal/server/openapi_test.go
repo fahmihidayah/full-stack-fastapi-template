@@ -14,6 +14,8 @@ func TestBuildOpenAPISpec_FastAPIParity(t *testing.T) {
 
 	expectedPaths := []string{
 		"/api/v1/login/access-token",
+		"/api/v1/login/refresh",
+		"/api/v1/logout",
 		"/api/v1/login/test-token",
 		"/api/v1/password-recovery/{email}",
 		"/api/v1/reset-password/",
@@ -40,11 +42,23 @@ func TestBuildOpenAPISpec_FastAPIParity(t *testing.T) {
 	}
 
 	// Login schema must use lowercase username/password for OAuth2 form & frontend-tanstack SDK
+	// and also document application/json as a secondary content type.
 	loginSchema := spec.Components.Schemas.Map()["BodyLoginAccessToken"]
 	require.NotNil(t, loginSchema)
 	assert.Contains(t, loginSchema.Properties, "username")
 	assert.Contains(t, loginSchema.Properties, "password")
 	assert.NotContains(t, loginSchema.Properties, "Username")
+	loginContent := spec.Paths["/api/v1/login/access-token"].Post.RequestBody.Content
+	assert.Contains(t, loginContent, "application/x-www-form-urlencoded")
+	assert.Contains(t, loginContent, "application/json")
+
+	// Default error responses must use FastAPI-parity {"detail": "..."} (application/json), not problem+json
+	assert.Contains(t, spec.Components.Schemas.Map(), "DetailError")
+	assert.NotContains(t, spec.Components.Schemas.Map(), "ErrorModel")
+	defaultErr := spec.Paths["/api/v1/users/me"].Get.Responses["default"]
+	require.NotNil(t, defaultErr)
+	assert.Contains(t, defaultErr.Content, "application/json")
+	assert.NotContains(t, defaultErr.Content, "application/problem+json")
 
 	// PUT /api/v1/posts/{id} must exist for frontend-tanstack SDK compatibility
 	require.NotNil(t, spec.Paths["/api/v1/posts/{id}"].Put)

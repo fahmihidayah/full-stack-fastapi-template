@@ -246,3 +246,137 @@ func TestUserAuthAndCRUDFlows(t *testing.T) {
 	err = svc.DeleteMe(context.Background(), &middleware.AuthUser{ID: admin.ID, IsSuperuser: true})
 	assert.ErrorIs(t, err, user.ErrSuperuserSelfDelete)
 }
+
+type memRefreshRepo struct {
+	tokens map[string]*user.RefreshToken
+}
+
+func newMemRefreshRepo() *memRefreshRepo {
+	return &memRefreshRepo{tokens: map[string]*user.RefreshToken{}}
+}
+
+func (m *memRefreshRepo) Create(_ context.Context, rt *user.RefreshToken) error {
+	cp := *rt
+	m.tokens[cp.TokenHash] = &cp
+	return nil
+}
+
+func (m *memRefreshRepo) GetByHash(_ context.Context, hash string) (*user.RefreshToken, error) {
+	rt, ok := m.tokens[hash]
+	if !ok {
+		return nil, user.ErrInvalidRefreshToken
+	}
+	cp := *rt
+	return &cp, nil
+}
+
+func (m *memRefreshRepo) Rotate(_ context.Context, oldID uuid.UUID, replacedByHash string, next *user.RefreshToken) error {
+	for _, rt := range m.tokens {
+		if rt.ID == oldID {
+			if rt.RevokedAt != nil {
+				return user.ErrInvalidRefreshToken
+			}
+			now := time.Now().UTC()
+			rt.RevokedAt = &now
+			rt.ReplacedByHash = &replacedByHash
+			cp := *next
+			m.tokens[cp.TokenHash] = &cp
+			return nil
+		}
+	}
+	return user.ErrInvalidRefreshToken
+}
+
+func (m *memRefreshRepo) RevokeByHash(_ context.Context, hash string) error {
+	if rt, ok := m.tokens[hash]; ok && rt.RevokedAt == nil {
+		now := time.Now().UTC()
+		rt.RevokedAt = &now
+	}
+	return nil
+}
+
+func (m *memRefreshRepo) RevokeFamily(_ context.Context, familyID uuid.UUID) error {
+	now := time.Now().UTC()
+	for _, rt := range m.tokens {
+		if rt.FamilyID == familyID && rt.RevokedAt == nil {
+			rt.RevokedAt = &now
+		}
+	}
+	return nil
+}
+
+func (m *memRefreshRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID) error {
+	now := time.Now().UTC()
+	for _, rt := range m.tokens {
+		if rt.UserID == userID && rt.RevokedAt == nil {
+			rt.RevokedAt = &now
+		}
+	}
+	return nil
+}
+
+func TestRefreshTokenRotationReuseDetectionAndLogout(t *testing.T) {
+	repo := newMemUserRepo()
+	refreshRepo := newMemRefreshRepo()
+	authCfg := config.Auth{
+		SecretKey:                "refresh-test-secret",
+		AccessTokenExpire:        30 * time.Minute,
+		RefreshTokenExpire:       7 * 24 * time.Hour,
+		PasswordResetTokenExpire: time.Hour,
+	}
+	svc := user.NewService(repo, authCfg, nil).WithRefreshTokens(refreshRepo)
+	r := chi.NewRouter()
+	authMW := middleware.AuthenticateJWT(authCfg.SecretKey, repo)
+	user.RegisterHTTPEndPoints(r, svc, authMW, middleware.RequireSuperuser, nil)
+
+	// Signup & Login -> returns access_token + refresh_token
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/users/signup", strings.NewReader(`{"email":"bob@example.com","password":"password123"}`)))
+	require.Equal(t, http.StatusCreated, rec.Code)
+
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/access-token", strings.NewReader(`{"email":"bob@example.com","password":"password123"}`)))
+	require.Equal(t, http.StatusOK, rec.Code)
+	var tok1 user.Token
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &tok1))
+	require.NotEmpty(t, tok1.AccessToken)
+	require.NotEmpty(t, tok1.RefreshToken)
+
+	// 1. Rotate refresh token -> returns new pair
+	refBody, _ := json.Marshal(user.RefreshTokenRequest{RefreshToken: tok1.RefreshToken})
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/refresh", bytes.NewReader(refBody)))
+	require.Equal(t, http.StatusOK, rec.Code)
+	var tok2 user.Token
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &tok2))
+	assert.NotEqual(t, tok1.RefreshToken, tok2.RefreshToken)
+
+	// 2. Reuse attack: replaying tok1 must fail (401) AND revoke tok2's entire family
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/refresh", bytes.NewReader(refBody)))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	refBody2, _ := json.Marshal(user.RefreshTokenRequest{RefreshToken: tok2.RefreshToken})
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/refresh", bytes.NewReader(refBody2)))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	// 3. Fresh login + Logout revokes refresh token
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/access-token", strings.NewReader(`{"email":"bob@example.com","password":"password123"}`)))
+	require.Equal(t, http.StatusOK, rec.Code)
+	var tok3 user.Token
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &tok3))
+
+	logoutBody, _ := json.Marshal(user.LogoutRequest{RefreshToken: tok3.RefreshToken})
+	logoutReq := httptest.NewRequest(http.MethodPost, "/api/v1/logout", bytes.NewReader(logoutBody))
+	logoutReq.Header.Set("Authorization", "Bearer "+tok3.AccessToken)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, logoutReq)
+	assert.Equal(t, http.StatusOK, rec.Code)
+
+	refBody3, _ := json.Marshal(user.RefreshTokenRequest{RefreshToken: tok3.RefreshToken})
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/refresh", bytes.NewReader(refBody3)))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+}
