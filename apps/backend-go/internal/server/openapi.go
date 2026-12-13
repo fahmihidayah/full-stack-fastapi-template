@@ -397,8 +397,8 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 	type uploadMediaInput struct {
 		RawBody huma.MultipartFormFiles[struct {
 			File          huma.FormFile `form:"file" required:"true"`
-			AltText       string        `form:"alt_text"`
-			ConvertToWebP bool          `form:"convert_to_webp"`
+			AltText       string        `form:"alt_text" required:"false"`
+			ConvertToWebP bool          `form:"convert_to_webp" required:"false"`
 		}]
 	}
 
@@ -549,7 +549,16 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 
 	// Expose application/json as a secondary content type on /api/v1/login/access-token
 	// while keeping application/x-www-form-urlencoded as the primary OAuth2 / FastAPI default.
+	// Also alias BodyLoginAccessToken -> Body_login_login_access_token to match FastAPI's exact SDK type name.
+	schemas := spec.Components.Schemas.Map()
+	if formSchema, ok := schemas["BodyLoginAccessToken"]; ok {
+		schemas["Body_login_login_access_token"] = formSchema
+		delete(schemas, "BodyLoginAccessToken")
+	}
 	if loginPath, ok := spec.Paths["/api/v1/login/access-token"]; ok && loginPath.Post != nil && loginPath.Post.RequestBody != nil {
+		if mt, ok := loginPath.Post.RequestBody.Content["application/x-www-form-urlencoded"]; ok {
+			mt.Schema = &huma.Schema{Ref: "#/components/schemas/Body_login_login_access_token"}
+		}
 		loginJSONSchema := &huma.Schema{
 			Type: "object",
 			Properties: map[string]*huma.Schema{
@@ -559,9 +568,84 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 			},
 			Required: []string{"password"},
 		}
-		spec.Components.Schemas.Map()["LoginRequest"] = loginJSONSchema
+		schemas["LoginRequest"] = loginJSONSchema
 		loginPath.Post.RequestBody.Content["application/json"] = &huma.MediaType{
 			Schema: &huma.Schema{Ref: "#/components/schemas/LoginRequest"},
+		}
+	}
+
+	// Register PostStatus enum schema and reference it on post schemas/queries (matching FastAPI's PostStatus).
+	schemas["PostStatus"] = &huma.Schema{
+		Type: "string",
+		Enum: []any{"draft", "published"},
+	}
+	postStatusRef := func(nullable bool) *huma.Schema {
+		if nullable {
+			return &huma.Schema{
+				AnyOf: []*huma.Schema{
+					{Ref: "#/components/schemas/PostStatus"},
+					{Type: "null"},
+				},
+			}
+		}
+		return &huma.Schema{Ref: "#/components/schemas/PostStatus"}
+	}
+	for _, name := range []string{"PostSummary", "PostPublic"} {
+		if s, ok := schemas[name]; ok && s.Properties != nil {
+			s.Properties["status"] = postStatusRef(false)
+		}
+	}
+	for _, name := range []string{"PostCreate", "PostUpdate"} {
+		if s, ok := schemas[name]; ok && s.Properties != nil {
+			s.Properties["status"] = postStatusRef(true)
+		}
+	}
+	if postsPath, ok := spec.Paths["/api/v1/posts/"]; ok && postsPath.Get != nil {
+		for _, p := range postsPath.Get.Parameters {
+			if p.Name == "status" {
+				p.Schema = postStatusRef(true)
+			}
+		}
+	}
+
+	// Ensure list response `data` arrays are non-nullable (Go services always return [] not null).
+	for _, listSchema := range []string{"UsersPublic", "PostsPublic", "CategoriesPublic", "MediaListPublic"} {
+		if s, ok := schemas[listSchema]; ok && s.Properties != nil {
+			if dataProp, ok := s.Properties["data"]; ok {
+				dataProp.Nullable = false
+				dataProp.Type = "array"
+			}
+		}
+	}
+
+	// Allow explicit null on optional request fields (matching FastAPI/Pydantic `T | None = None`).
+	nullableReqFields := map[string][]string{
+		"PostCreate":   {"category_id"},
+		"PostUpdate":   {"title", "content", "category_id"},
+		"UserRegister": {"full_name"},
+		"UserCreate":   {"full_name"},
+		"UserUpdate":   {"email", "password", "full_name", "is_active", "is_superuser"},
+		"UserUpdateMe": {"email", "full_name"},
+	}
+	for schemaName, fields := range nullableReqFields {
+		s, ok := schemas[schemaName]
+		if !ok || s.Properties == nil {
+			continue
+		}
+		for _, field := range fields {
+			if prop, ok := s.Properties[field]; ok {
+				prop.Nullable = true
+			}
+		}
+	}
+
+	// Ensure optional multipart fields on media upload are not marked required.
+	if mediaPath, ok := spec.Paths["/api/v1/media/"]; ok && mediaPath.Post != nil && mediaPath.Post.RequestBody != nil {
+		if mt, ok := mediaPath.Post.RequestBody.Content["multipart/form-data"]; ok && mt.Schema != nil {
+			mt.Schema.Required = []string{"file"}
+			if alt, ok := mt.Schema.Properties["alt_text"]; ok {
+				alt.Nullable = true
+			}
 		}
 	}
 

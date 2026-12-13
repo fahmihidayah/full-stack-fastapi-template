@@ -47,7 +47,73 @@ jobs:
 
       - name: Build binaries
         run: |
-          go build ./cmd/go8
-          go build ./cmd/migrate
-          go build ./cmd/seed
-          go build ./cmd/openapi
+          go build -buildvcs=false ./cmd/go8
+          go build -buildvcs=false ./cmd/migrate
+          go build -buildvcs=false ./cmd/seed
+          go build -buildvcs=false ./cmd/openapi
+
+  integration-backend-go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: go8_e2e_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: apps/backend-go
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/backend-go/go.mod
+          cache-dependency-path: apps/backend-go/go.sum
+
+      - name: Postgres repository integration tests
+        env:
+          TEST_DATABASE_URL: postgres://root:password@localhost:5432/go8_e2e_db?sslmode=disable
+        run: go test -tags=integration -race -p 1 -cover ./internal/domain/...
+
+  frontend-sdk-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/backend-go/go.mod
+          cache-dependency-path: apps/backend-go/go.sum
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install JS dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Export Go OpenAPI 3.1 & regenerate frontend-tanstack SDK
+        run: |
+          cd apps/backend-go
+          API_ENV=development go run ./cmd/openapi/main.go > ../frontend-tanstack/openapi.json
+          cd ../frontend-tanstack
+          bun run generate-client
+          bun run build

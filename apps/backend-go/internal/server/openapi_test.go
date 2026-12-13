@@ -43,7 +43,7 @@ func TestBuildOpenAPISpec_FastAPIParity(t *testing.T) {
 
 	// Login schema must use lowercase username/password for OAuth2 form & frontend-tanstack SDK
 	// and also document application/json as a secondary content type.
-	loginSchema := spec.Components.Schemas.Map()["BodyLoginAccessToken"]
+	loginSchema := spec.Components.Schemas.Map()["Body_login_login_access_token"]
 	require.NotNil(t, loginSchema)
 	assert.Contains(t, loginSchema.Properties, "username")
 	assert.Contains(t, loginSchema.Properties, "password")
@@ -51,6 +51,7 @@ func TestBuildOpenAPISpec_FastAPIParity(t *testing.T) {
 	loginContent := spec.Paths["/api/v1/login/access-token"].Post.RequestBody.Content
 	assert.Contains(t, loginContent, "application/x-www-form-urlencoded")
 	assert.Contains(t, loginContent, "application/json")
+	assert.Contains(t, spec.Components.Schemas.Map(), "PostStatus")
 
 	// Default error responses must use FastAPI-parity {"detail": "..."} (application/json), not problem+json
 	assert.Contains(t, spec.Components.Schemas.Map(), "DetailError")

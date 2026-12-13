@@ -4,795 +4,632 @@ export type ClientOptions = {
     baseURL: `${string}://${string}` | (string & {});
 };
 
-/**
- * Body_login-login_access_token
- */
 export type Body_login_login_access_token = {
     /**
-     * Grant Type
+     * A URL to the JSON Schema for this object.
      */
-    grant_type?: string | null;
-    /**
-     * Username
-     */
-    username: string;
-    /**
-     * Password
-     */
+    readonly $schema?: string;
     password: string;
-    /**
-     * Scope
-     */
-    scope?: string;
-    /**
-     * Client Id
-     */
-    client_id?: string | null;
-    /**
-     * Client Secret
-     */
-    client_secret?: string | null;
+    username: string;
 };
 
-/**
- * Body_media-upload_media
- */
-export type Body_media_upload_media = {
-    /**
-     * File
-     *
-     * File or image to upload
-     */
-    file: Blob | File;
-    /**
-     * Alt Text
-     */
-    alt_text?: string | null;
-    /**
-     * Convert To Webp
-     */
-    convert_to_webp?: boolean | null;
-    /**
-     * Webp Quality
-     */
-    webp_quality?: number | null;
-    /**
-     * Lossless
-     */
-    lossless?: boolean;
-};
-
-/**
- * CategoriesPublic
- *
- * Paginated list of public categories.
- */
 export type CategoriesPublic = {
     /**
-     * Data
+     * A URL to the JSON Schema for this object.
      */
-    data: Array<CategoryPublic>;
-    /**
-     * Count
-     */
+    readonly $schema?: string;
     count: number;
+    data: Array<Category>;
 };
 
-/**
- * CategoryCreate
- *
- * Schema for creating a category.
- */
+export type Category = {
+    created_at: string;
+    description: string | null;
+    id: string;
+    name: string;
+    slug: string;
+};
+
 export type CategoryCreate = {
     /**
-     * Name
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
+    description?: string;
     name: string;
-    /**
-     * Slug
-     */
-    slug?: string | null;
-    /**
-     * Description
-     */
-    description?: string | null;
+    slug?: string;
 };
 
-/**
- * CategoryPublic
- *
- * Public category representation.
- */
 export type CategoryPublic = {
     /**
-     * Name
+     * A URL to the JSON Schema for this object.
      */
-    name: string;
-    /**
-     * Slug
-     */
-    slug: string;
-    /**
-     * Description
-     */
-    description?: string | null;
-    /**
-     * Id
-     */
+    readonly $schema?: string;
+    created_at: string;
+    description: string | null;
     id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
+    name: string;
+    slug: string;
 };
 
-/**
- * CategoryUpdate
- *
- * Schema for updating a category.
- */
 export type CategoryUpdate = {
     /**
-     * Name
+     * A URL to the JSON Schema for this object.
      */
-    name?: string | null;
-    /**
-     * Slug
-     */
-    slug?: string | null;
-    /**
-     * Description
-     */
-    description?: string | null;
+    readonly $schema?: string;
+    description?: string;
+    name?: string;
+    slug?: string;
 };
 
-/**
- * HTTPValidationError
- */
-export type HTTPValidationError = {
+export type DetailError = {
     /**
-     * Detail
+     * Human-readable error detail
      */
-    detail?: Array<ValidationError>;
+    detail: string;
 };
 
-/**
- * ItemCreate
- *
- * Schema for creating a new item.
- */
-export type ItemCreate = {
-    /**
-     * Title
-     */
-    title: string;
-    /**
-     * Description
-     */
-    description?: string | null;
+export type LoginRequest = {
+    email?: string;
+    password: string;
+    username?: string;
 };
 
-/**
- * ItemPublic
- *
- * Public item representation.
- */
-export type ItemPublic = {
+export type LogoutRequest = {
     /**
-     * Title
+     * A URL to the JSON Schema for this object.
      */
-    title: string;
-    /**
-     * Description
-     */
-    description?: string | null;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Owner Id
-     */
-    owner_id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
+    readonly $schema?: string;
+    refresh_token?: string;
 };
 
-/**
- * ItemUpdate
- *
- * Schema for updating an item.
- */
-export type ItemUpdate = {
-    /**
-     * Title
-     */
-    title?: string | null;
-    /**
-     * Description
-     */
-    description?: string | null;
-};
-
-/**
- * ItemsPublic
- *
- * Paginated list of public items.
- */
-export type ItemsPublic = {
-    /**
-     * Data
-     */
-    data: Array<ItemPublic>;
-    /**
-     * Count
-     */
-    count: number;
-};
-
-/**
- * MediaConvertWebpRequest
- *
- * Options for converting an existing media image to WebP.
- */
 export type MediaConvertWebpRequest = {
     /**
-     * Quality
+     * A URL to the JSON Schema for this object.
      */
-    quality?: number | null;
-    /**
-     * Lossless
-     */
-    lossless?: boolean;
+    readonly $schema?: string;
 };
 
-/**
- * MediaListPublic
- *
- * Paginated list of public media records.
- */
 export type MediaListPublic = {
     /**
-     * Data
+     * A URL to the JSON Schema for this object.
      */
-    data: Array<MediaPublic>;
-    /**
-     * Count
-     */
+    readonly $schema?: string;
     count: number;
+    data: Array<MediaPublic>;
 };
 
-/**
- * MediaPublic
- *
- * Public media representation.
- */
 export type MediaPublic = {
     /**
-     * Filename
+     * A URL to the JSON Schema for this object.
      */
-    filename: string;
-    /**
-     * Original Filename
-     */
-    original_filename: string;
-    /**
-     * Content Type
-     */
+    readonly $schema?: string;
+    alt_text: string | null;
     content_type: string;
-    /**
-     * Size
-     */
-    size: number;
-    /**
-     * Storage Backend
-     */
-    storage_backend: string;
-    /**
-     * Storage Key
-     */
-    storage_key: string;
-    /**
-     * Width
-     */
-    width?: number | null;
-    /**
-     * Height
-     */
-    height?: number | null;
-    /**
-     * Alt Text
-     */
-    alt_text?: string | null;
-    /**
-     * Id
-     */
+    created_at: string;
+    filename: string;
+    height: number | null;
     id: string;
-    /**
-     * Owner Id
-     */
+    original_filename: string;
     owner_id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
-    /**
-     * Url
-     */
-    url?: string | null;
+    size: number;
+    storage_backend: string;
+    storage_key: string;
+    url: string;
+    width: number | null;
 };
 
-/**
- * MediaUpdate
- *
- * Schema for updating media metadata.
- */
 export type MediaUpdate = {
     /**
-     * Filename
+     * A URL to the JSON Schema for this object.
      */
-    filename?: string | null;
-    /**
-     * Alt Text
-     */
-    alt_text?: string | null;
+    readonly $schema?: string;
+    alt_text?: string;
+    filename?: string;
 };
 
-/**
- * Message
- *
- * Generic message response schema.
- */
 export type Message = {
     /**
-     * Message
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     message: string;
 };
 
-/**
- * NewPassword
- *
- * Password reset request payload.
- */
 export type NewPassword = {
     /**
-     * Token
+     * A URL to the JSON Schema for this object.
      */
-    token: string;
-    /**
-     * New Password
-     */
+    readonly $schema?: string;
     new_password: string;
+    token: string;
 };
 
-/**
- * PostAuthor
- *
- * Compact author representation embedded in post responses.
- */
 export type PostAuthor = {
-    /**
-     * Id
-     */
     id: string;
-    /**
-     * Name
-     */
     name: string;
 };
 
-/**
- * PostCategory
- *
- * Compact category representation embedded in post responses.
- */
 export type PostCategory = {
-    /**
-     * Id
-     */
     id: string;
-    /**
-     * Name
-     */
     name: string;
-    /**
-     * Slug
-     */
     slug: string;
 };
 
-/**
- * PostCreate
- *
- * Schema for creating a new post.
- */
 export type PostCreate = {
     /**
-     * Title
+     * A URL to the JSON Schema for this object.
      */
-    title: string;
-    /**
-     * Content
-     */
-    content: string;
-    status?: PostStatus;
-    /**
-     * Category Id
-     */
+    readonly $schema?: string;
     category_id?: string | null;
+    content: string;
+    status?: PostStatus | null;
+    title: string;
 };
 
-/**
- * PostPublic
- *
- * Full post representation including serialized Lexical content.
- */
 export type PostPublic = {
     /**
-     * Id
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
+    author: PostAuthor;
+    author_id: string;
+    category: PostCategory;
+    category_id: string | null;
+    content: string;
+    created_at: string;
+    excerpt: string | null;
     id: string;
-    /**
-     * Title
-     */
-    title: string;
-    /**
-     * Excerpt
-     */
-    excerpt?: string | null;
-    /**
-     * Reading Time
-     */
+    published_at: string | null;
     reading_time: number;
     status: PostStatus;
-    /**
-     * Category Id
-     */
-    category_id?: string | null;
-    /**
-     * Author Id
-     */
-    author_id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
-    /**
-     * Updated At
-     */
-    updated_at?: string | null;
-    /**
-     * Published At
-     */
-    published_at?: string | null;
-    author: PostAuthor;
-    category?: PostCategory | null;
-    /**
-     * Content
-     */
-    content: string;
+    title: string;
+    updated_at: string;
 };
 
-/**
- * PostStatus
- *
- * Publication status of a post.
- */
 export type PostStatus = 'draft' | 'published';
 
-/**
- * PostSummary
- *
- * Feed-friendly post representation without full Lexical content.
- */
 export type PostSummary = {
-    /**
-     * Id
-     */
+    author: PostAuthor;
+    author_id: string;
+    category: PostCategory;
+    category_id: string | null;
+    created_at: string;
+    excerpt: string | null;
     id: string;
-    /**
-     * Title
-     */
-    title: string;
-    /**
-     * Excerpt
-     */
-    excerpt?: string | null;
-    /**
-     * Reading Time
-     */
+    published_at: string | null;
     reading_time: number;
     status: PostStatus;
-    /**
-     * Category Id
-     */
-    category_id?: string | null;
-    /**
-     * Author Id
-     */
-    author_id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
-    /**
-     * Updated At
-     */
-    updated_at?: string | null;
-    /**
-     * Published At
-     */
-    published_at?: string | null;
-    author: PostAuthor;
-    category?: PostCategory | null;
+    title: string;
+    updated_at: string;
 };
 
-/**
- * PostUpdate
- *
- * Schema for updating an existing post.
- */
 export type PostUpdate = {
     /**
-     * Title
+     * A URL to the JSON Schema for this object.
      */
-    title?: string | null;
-    /**
-     * Content
-     */
+    readonly $schema?: string;
+    category_id?: string | null;
     content?: string | null;
     status?: PostStatus | null;
-    /**
-     * Category Id
-     */
-    category_id?: string | null;
+    title?: string | null;
 };
 
-/**
- * PostsPublic
- *
- * Paginated list of post summaries.
- */
 export type PostsPublic = {
     /**
-     * Data
+     * A URL to the JSON Schema for this object.
      */
-    data: Array<PostSummary>;
-    /**
-     * Count
-     */
+    readonly $schema?: string;
     count: number;
+    data: Array<PostSummary>;
 };
 
-/**
- * PrivateUserCreate
- *
- * Schema for development-only private user creation.
- */
 export type PrivateUserCreate = {
     /**
-     * Email
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     email: string;
-    /**
-     * Password
-     */
-    password: string;
-    /**
-     * Full Name
-     */
     full_name: string;
-    /**
-     * Is Verified
-     */
     is_verified?: boolean;
+    password: string;
 };
 
-/**
- * Token
- *
- * JWT access token response.
- */
+export type RefreshTokenRequest = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
+    refresh_token: string;
+};
+
 export type Token = {
     /**
-     * Access Token
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     access_token: string;
-    /**
-     * Token Type
-     */
-    token_type?: string;
+    refresh_token?: string;
+    token_type: string;
 };
 
-/**
- * UpdatePassword
- *
- * Schema for updating own password.
- */
 export type UpdatePassword = {
     /**
-     * Current Password
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     current_password: string;
-    /**
-     * New Password
-     */
     new_password: string;
 };
 
-/**
- * UserCreate
- *
- * Schema for creating a user.
- */
 export type UserCreate = {
     /**
-     * Email
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     email: string;
-    /**
-     * Is Active
-     */
-    is_active?: boolean;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
-    /**
-     * Full Name
-     */
     full_name?: string | null;
-    /**
-     * Password
-     */
+    is_active?: boolean;
+    is_superuser?: boolean;
     password: string;
 };
 
-/**
- * UserPublic
- *
- * Public user representation.
- */
 export type UserPublic = {
     /**
-     * Email
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
+    created_at: string;
     email: string;
-    /**
-     * Is Active
-     */
-    is_active?: boolean;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean;
-    /**
-     * Full Name
-     */
-    full_name?: string | null;
-    /**
-     * Id
-     */
+    full_name: string | null;
     id: string;
-    /**
-     * Created At
-     */
-    created_at?: string | null;
+    is_active: boolean;
+    is_superuser: boolean;
 };
 
-/**
- * UserRegister
- *
- * Schema for public self-registration.
- */
 export type UserRegister = {
     /**
-     * Email
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     email: string;
-    /**
-     * Password
-     */
-    password: string;
-    /**
-     * Full Name
-     */
     full_name?: string | null;
+    password: string;
 };
 
-/**
- * UserUpdate
- *
- * Schema for updating a user (admin).
- */
 export type UserUpdate = {
     /**
-     * Email
+     * A URL to the JSON Schema for this object.
      */
+    readonly $schema?: string;
     email?: string | null;
-    /**
-     * Is Active
-     */
-    is_active?: boolean | null;
-    /**
-     * Is Superuser
-     */
-    is_superuser?: boolean | null;
-    /**
-     * Full Name
-     */
     full_name?: string | null;
-    /**
-     * Password
-     */
+    is_active?: boolean | null;
+    is_superuser?: boolean | null;
     password?: string | null;
 };
 
-/**
- * UserUpdateMe
- *
- * Schema for updating own profile.
- */
 export type UserUpdateMe = {
     /**
-     * Full Name
+     * A URL to the JSON Schema for this object.
      */
-    full_name?: string | null;
-    /**
-     * Email
-     */
+    readonly $schema?: string;
     email?: string | null;
+    full_name?: string | null;
 };
 
-/**
- * UsersPublic
- *
- * Paginated list of public users.
- */
 export type UsersPublic = {
     /**
-     * Data
+     * A URL to the JSON Schema for this object.
      */
-    data: Array<UserPublic>;
-    /**
-     * Count
-     */
+    readonly $schema?: string;
     count: number;
+    data: Array<UserPublic>;
 };
 
-/**
- * ValidationError
- */
-export type ValidationError = {
-    /**
-     * Location
-     */
-    loc: Array<string | number>;
-    /**
-     * Message
-     */
-    msg: string;
-    /**
-     * Error Type
-     */
-    type: string;
-    /**
-     * Input
-     */
-    input?: unknown;
-    /**
-     * Context
-     */
-    ctx?: {
-        [key: string]: unknown;
-    };
+export type Body_login_login_access_tokenWritable = {
+    password: string;
+    username: string;
 };
+
+export type CategoriesPublicWritable = {
+    count: number;
+    data: Array<Category>;
+};
+
+export type CategoryCreateWritable = {
+    description?: string;
+    name: string;
+    slug?: string;
+};
+
+export type CategoryPublicWritable = {
+    created_at: string;
+    description: string | null;
+    id: string;
+    name: string;
+    slug: string;
+};
+
+export type CategoryUpdateWritable = {
+    description?: string;
+    name?: string;
+    slug?: string;
+};
+
+export type LogoutRequestWritable = {
+    refresh_token?: string;
+};
+
+export type MediaListPublicWritable = {
+    count: number;
+    data: Array<MediaPublicWritable>;
+};
+
+export type MediaPublicWritable = {
+    alt_text: string | null;
+    content_type: string;
+    created_at: string;
+    filename: string;
+    height: number | null;
+    id: string;
+    original_filename: string;
+    owner_id: string;
+    size: number;
+    storage_backend: string;
+    storage_key: string;
+    url: string;
+    width: number | null;
+};
+
+export type MediaUpdateWritable = {
+    alt_text?: string;
+    filename?: string;
+};
+
+export type MessageWritable = {
+    message: string;
+};
+
+export type NewPasswordWritable = {
+    new_password: string;
+    token: string;
+};
+
+export type PostCreateWritable = {
+    category_id?: string | null;
+    content: string;
+    status?: PostStatus | null;
+    title: string;
+};
+
+export type PostPublicWritable = {
+    author: PostAuthor;
+    author_id: string;
+    category: PostCategory;
+    category_id: string | null;
+    content: string;
+    created_at: string;
+    excerpt: string | null;
+    id: string;
+    published_at: string | null;
+    reading_time: number;
+    status: PostStatus;
+    title: string;
+    updated_at: string;
+};
+
+export type PostUpdateWritable = {
+    category_id?: string | null;
+    content?: string | null;
+    status?: PostStatus | null;
+    title?: string | null;
+};
+
+export type PostsPublicWritable = {
+    count: number;
+    data: Array<PostSummary>;
+};
+
+export type PrivateUserCreateWritable = {
+    email: string;
+    full_name: string;
+    is_verified?: boolean;
+    password: string;
+};
+
+export type RefreshTokenRequestWritable = {
+    refresh_token: string;
+};
+
+export type TokenWritable = {
+    access_token: string;
+    refresh_token?: string;
+    token_type: string;
+};
+
+export type UpdatePasswordWritable = {
+    current_password: string;
+    new_password: string;
+};
+
+export type UserCreateWritable = {
+    email: string;
+    full_name?: string | null;
+    is_active?: boolean;
+    is_superuser?: boolean;
+    password: string;
+};
+
+export type UserPublicWritable = {
+    created_at: string;
+    email: string;
+    full_name: string | null;
+    id: string;
+    is_active: boolean;
+    is_superuser: boolean;
+};
+
+export type UserRegisterWritable = {
+    email: string;
+    full_name?: string | null;
+    password: string;
+};
+
+export type UserUpdateWritable = {
+    email?: string | null;
+    full_name?: string | null;
+    is_active?: boolean | null;
+    is_superuser?: boolean | null;
+    password?: string | null;
+};
+
+export type UserUpdateMeWritable = {
+    email?: string | null;
+    full_name?: string | null;
+};
+
+export type UsersPublicWritable = {
+    count: number;
+    data: Array<UserPublicWritable>;
+};
+
+export type categoriesReadCategoriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        skip?: number;
+        limit?: number;
+    };
+    url: '/api/v1/categories/';
+};
+
+export type categoriesReadCategoriesErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type categoriesReadCategoriesError = categoriesReadCategoriesErrors[keyof categoriesReadCategoriesErrors];
+
+export type categoriesReadCategoriesResponses = {
+    /**
+     * OK
+     */
+    200: CategoriesPublic;
+};
+
+export type categoriesReadCategoriesResponse = categoriesReadCategoriesResponses[keyof categoriesReadCategoriesResponses];
+
+export type categoriesCreateCategoryData = {
+    body: CategoryCreateWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/categories/';
+};
+
+export type categoriesCreateCategoryErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type categoriesCreateCategoryError = categoriesCreateCategoryErrors[keyof categoriesCreateCategoryErrors];
+
+export type categoriesCreateCategoryResponses = {
+    /**
+     * OK
+     */
+    200: CategoryPublic;
+};
+
+export type categoriesCreateCategoryResponse = categoriesCreateCategoryResponses[keyof categoriesCreateCategoryResponses];
+
+export type categoriesDeleteCategoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type categoriesDeleteCategoryErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type categoriesDeleteCategoryError = categoriesDeleteCategoryErrors[keyof categoriesDeleteCategoryErrors];
+
+export type categoriesDeleteCategoryResponses = {
+    /**
+     * OK
+     */
+    200: Message;
+};
+
+export type categoriesDeleteCategoryResponse = categoriesDeleteCategoryResponses[keyof categoriesDeleteCategoryResponses];
+
+export type categoriesReadCategoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type categoriesReadCategoryErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type categoriesReadCategoryError = categoriesReadCategoryErrors[keyof categoriesReadCategoryErrors];
+
+export type categoriesReadCategoryResponses = {
+    /**
+     * OK
+     */
+    200: CategoryPublic;
+};
+
+export type categoriesReadCategoryResponse = categoriesReadCategoryResponses[keyof categoriesReadCategoryResponses];
+
+export type categoriesUpdateCategoryData = {
+    body: CategoryUpdateWritable;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/categories/{id}';
+};
+
+export type categoriesUpdateCategoryErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type categoriesUpdateCategoryError = categoriesUpdateCategoryErrors[keyof categoriesUpdateCategoryErrors];
+
+export type categoriesUpdateCategoryResponses = {
+    /**
+     * OK
+     */
+    200: CategoryPublic;
+};
+
+export type categoriesUpdateCategoryResponse = categoriesUpdateCategoryResponses[keyof categoriesUpdateCategoryResponses];
 
 export type loginLoginAccessTokenData = {
-    body: Body_login_login_access_token;
+    body: LoginRequest;
     path?: never;
     query?: never;
     url: '/api/v1/login/access-token';
@@ -800,21 +637,46 @@ export type loginLoginAccessTokenData = {
 
 export type loginLoginAccessTokenErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type loginLoginAccessTokenError = loginLoginAccessTokenErrors[keyof loginLoginAccessTokenErrors];
 
 export type loginLoginAccessTokenResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: Token;
 };
 
 export type loginLoginAccessTokenResponse = loginLoginAccessTokenResponses[keyof loginLoginAccessTokenResponses];
+
+export type loginRefreshTokenData = {
+    body: RefreshTokenRequestWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/login/refresh';
+};
+
+export type loginRefreshTokenErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type loginRefreshTokenError = loginRefreshTokenErrors[keyof loginRefreshTokenErrors];
+
+export type loginRefreshTokenResponses = {
+    /**
+     * OK
+     */
+    200: Token;
+};
+
+export type loginRefreshTokenResponse = loginRefreshTokenResponses[keyof loginRefreshTokenResponses];
 
 export type loginTestTokenData = {
     body?: never;
@@ -823,76 +685,245 @@ export type loginTestTokenData = {
     url: '/api/v1/login/test-token';
 };
 
+export type loginTestTokenErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type loginTestTokenError = loginTestTokenErrors[keyof loginTestTokenErrors];
+
 export type loginTestTokenResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
 
 export type loginTestTokenResponse = loginTestTokenResponses[keyof loginTestTokenResponses];
 
-export type loginRecoverPasswordData = {
-    body?: never;
-    path: {
-        /**
-         * Email
-         */
-        email: string;
-    };
-    query?: never;
-    url: '/api/v1/password-recovery/{email}';
-};
-
-export type loginRecoverPasswordErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type loginRecoverPasswordError = loginRecoverPasswordErrors[keyof loginRecoverPasswordErrors];
-
-export type loginRecoverPasswordResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type loginRecoverPasswordResponse = loginRecoverPasswordResponses[keyof loginRecoverPasswordResponses];
-
-export type loginResetPasswordData = {
-    body: NewPassword;
+export type loginLogoutData = {
+    body: LogoutRequestWritable;
     path?: never;
     query?: never;
-    url: '/api/v1/reset-password/';
+    url: '/api/v1/logout';
 };
 
-export type loginResetPasswordErrors = {
+export type loginLogoutErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
-export type loginResetPasswordError = loginResetPasswordErrors[keyof loginResetPasswordErrors];
+export type loginLogoutError = loginLogoutErrors[keyof loginLogoutErrors];
 
-export type loginResetPasswordResponses = {
+export type loginLogoutResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: Message;
 };
 
-export type loginResetPasswordResponse = loginResetPasswordResponses[keyof loginResetPasswordResponses];
+export type loginLogoutResponse = loginLogoutResponses[keyof loginLogoutResponses];
+
+export type mediaReadMediaListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        content_type_prefix?: string;
+        skip?: number;
+        limit?: number;
+    };
+    url: '/api/v1/media/';
+};
+
+export type mediaReadMediaListErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaReadMediaListError = mediaReadMediaListErrors[keyof mediaReadMediaListErrors];
+
+export type mediaReadMediaListResponses = {
+    /**
+     * OK
+     */
+    200: MediaListPublic;
+};
+
+export type mediaReadMediaListResponse = mediaReadMediaListResponses[keyof mediaReadMediaListResponses];
+
+export type mediaUploadMediaData = {
+    body?: {
+        alt_text?: string | null;
+        convert_to_webp?: boolean;
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/media/';
+};
+
+export type mediaUploadMediaErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaUploadMediaError = mediaUploadMediaErrors[keyof mediaUploadMediaErrors];
+
+export type mediaUploadMediaResponses = {
+    /**
+     * OK
+     */
+    200: MediaPublic;
+};
+
+export type mediaUploadMediaResponse = mediaUploadMediaResponses[keyof mediaUploadMediaResponses];
+
+export type mediaDeleteMediaData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}';
+};
+
+export type mediaDeleteMediaErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaDeleteMediaError = mediaDeleteMediaErrors[keyof mediaDeleteMediaErrors];
+
+export type mediaDeleteMediaResponses = {
+    /**
+     * OK
+     */
+    200: Message;
+};
+
+export type mediaDeleteMediaResponse = mediaDeleteMediaResponses[keyof mediaDeleteMediaResponses];
+
+export type mediaReadMediaData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}';
+};
+
+export type mediaReadMediaErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaReadMediaError = mediaReadMediaErrors[keyof mediaReadMediaErrors];
+
+export type mediaReadMediaResponses = {
+    /**
+     * OK
+     */
+    200: MediaPublic;
+};
+
+export type mediaReadMediaResponse = mediaReadMediaResponses[keyof mediaReadMediaResponses];
+
+export type mediaUpdateMediaData = {
+    body: MediaUpdateWritable;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}';
+};
+
+export type mediaUpdateMediaErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaUpdateMediaError = mediaUpdateMediaErrors[keyof mediaUpdateMediaErrors];
+
+export type mediaUpdateMediaResponses = {
+    /**
+     * OK
+     */
+    200: MediaPublic;
+};
+
+export type mediaUpdateMediaResponse = mediaUpdateMediaResponses[keyof mediaUpdateMediaResponses];
+
+export type mediaConvertMediaToWebpData = {
+    body: MediaConvertWebpRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}/convert-webp';
+};
+
+export type mediaConvertMediaToWebpErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaConvertMediaToWebpError = mediaConvertMediaToWebpErrors[keyof mediaConvertMediaToWebpErrors];
+
+export type mediaConvertMediaToWebpResponses = {
+    /**
+     * OK
+     */
+    200: MediaPublic;
+};
+
+export type mediaConvertMediaToWebpResponse = mediaConvertMediaToWebpResponses[keyof mediaConvertMediaToWebpResponses];
+
+export type mediaDownloadMediaFileData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/media/{id}/file';
+};
+
+export type mediaDownloadMediaFileErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type mediaDownloadMediaFileError = mediaDownloadMediaFileErrors[keyof mediaDownloadMediaFileErrors];
+
+export type mediaDownloadMediaFileResponses = {
+    /**
+     * OK
+     */
+    200: string;
+};
+
+export type mediaDownloadMediaFileResponse = mediaDownloadMediaFileResponses[keyof mediaDownloadMediaFileResponses];
 
 export type loginRecoverPasswordHtmlContentData = {
     body?: never;
     path: {
-        /**
-         * Email
-         */
         email: string;
     };
     query?: never;
@@ -901,33 +932,242 @@ export type loginRecoverPasswordHtmlContentData = {
 
 export type loginRecoverPasswordHtmlContentErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type loginRecoverPasswordHtmlContentError = loginRecoverPasswordHtmlContentErrors[keyof loginRecoverPasswordHtmlContentErrors];
 
 export type loginRecoverPasswordHtmlContentResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: string;
 };
 
 export type loginRecoverPasswordHtmlContentResponse = loginRecoverPasswordHtmlContentResponses[keyof loginRecoverPasswordHtmlContentResponses];
 
+export type loginRecoverPasswordData = {
+    body?: never;
+    path: {
+        email: string;
+    };
+    query?: never;
+    url: '/api/v1/password-recovery/{email}';
+};
+
+export type loginRecoverPasswordErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type loginRecoverPasswordError = loginRecoverPasswordErrors[keyof loginRecoverPasswordErrors];
+
+export type loginRecoverPasswordResponses = {
+    /**
+     * OK
+     */
+    200: Message;
+};
+
+export type loginRecoverPasswordResponse = loginRecoverPasswordResponses[keyof loginRecoverPasswordResponses];
+
+export type postsReadPostsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        category_id?: string;
+        status?: PostStatus | null;
+        author_id?: string;
+        q?: string;
+        skip?: number;
+        limit?: number;
+    };
+    url: '/api/v1/posts/';
+};
+
+export type postsReadPostsErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type postsReadPostsError = postsReadPostsErrors[keyof postsReadPostsErrors];
+
+export type postsReadPostsResponses = {
+    /**
+     * OK
+     */
+    200: PostsPublic;
+};
+
+export type postsReadPostsResponse = postsReadPostsResponses[keyof postsReadPostsResponses];
+
+export type postsCreatePostData = {
+    body: PostCreateWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/posts/';
+};
+
+export type postsCreatePostErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type postsCreatePostError = postsCreatePostErrors[keyof postsCreatePostErrors];
+
+export type postsCreatePostResponses = {
+    /**
+     * OK
+     */
+    200: PostPublic;
+};
+
+export type postsCreatePostResponse = postsCreatePostResponses[keyof postsCreatePostResponses];
+
+export type postsDeletePostData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/posts/{id}';
+};
+
+export type postsDeletePostErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type postsDeletePostError = postsDeletePostErrors[keyof postsDeletePostErrors];
+
+export type postsDeletePostResponses = {
+    /**
+     * OK
+     */
+    200: Message;
+};
+
+export type postsDeletePostResponse = postsDeletePostResponses[keyof postsDeletePostResponses];
+
+export type postsReadPostData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/posts/{id}';
+};
+
+export type postsReadPostErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type postsReadPostError = postsReadPostErrors[keyof postsReadPostErrors];
+
+export type postsReadPostResponses = {
+    /**
+     * OK
+     */
+    200: PostPublic;
+};
+
+export type postsReadPostResponse = postsReadPostResponses[keyof postsReadPostResponses];
+
+export type postsUpdatePostData = {
+    body: PostUpdateWritable;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/posts/{id}';
+};
+
+export type postsUpdatePostErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type postsUpdatePostError = postsUpdatePostErrors[keyof postsUpdatePostErrors];
+
+export type postsUpdatePostResponses = {
+    /**
+     * OK
+     */
+    200: PostPublic;
+};
+
+export type postsUpdatePostResponse = postsUpdatePostResponses[keyof postsUpdatePostResponses];
+
+export type privateCreatePrivateUserData = {
+    body: PrivateUserCreateWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/private/users/';
+};
+
+export type privateCreatePrivateUserErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type privateCreatePrivateUserError = privateCreatePrivateUserErrors[keyof privateCreatePrivateUserErrors];
+
+export type privateCreatePrivateUserResponses = {
+    /**
+     * OK
+     */
+    200: UserPublic;
+};
+
+export type privateCreatePrivateUserResponse = privateCreatePrivateUserResponses[keyof privateCreatePrivateUserResponses];
+
+export type loginResetPasswordData = {
+    body: NewPasswordWritable;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reset-password/';
+};
+
+export type loginResetPasswordErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type loginResetPasswordError = loginResetPasswordErrors[keyof loginResetPasswordErrors];
+
+export type loginResetPasswordResponses = {
+    /**
+     * OK
+     */
+    200: Message;
+};
+
+export type loginResetPasswordResponse = loginResetPasswordResponses[keyof loginResetPasswordResponses];
+
 export type usersReadUsersData = {
     body?: never;
     path?: never;
     query?: {
-        /**
-         * Skip
-         */
         skip?: number;
-        /**
-         * Limit
-         */
         limit?: number;
     };
     url: '/api/v1/users/';
@@ -935,16 +1175,16 @@ export type usersReadUsersData = {
 
 export type usersReadUsersErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersReadUsersError = usersReadUsersErrors[keyof usersReadUsersErrors];
 
 export type usersReadUsersResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UsersPublic;
 };
@@ -952,7 +1192,7 @@ export type usersReadUsersResponses = {
 export type usersReadUsersResponse = usersReadUsersResponses[keyof usersReadUsersResponses];
 
 export type usersCreateUserData = {
-    body: UserCreate;
+    body: UserCreateWritable;
     path?: never;
     query?: never;
     url: '/api/v1/users/';
@@ -960,16 +1200,16 @@ export type usersCreateUserData = {
 
 export type usersCreateUserErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersCreateUserError = usersCreateUserErrors[keyof usersCreateUserErrors];
 
 export type usersCreateUserResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
@@ -983,9 +1223,18 @@ export type usersDeleteUserMeData = {
     url: '/api/v1/users/me';
 };
 
+export type usersDeleteUserMeErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type usersDeleteUserMeError = usersDeleteUserMeErrors[keyof usersDeleteUserMeErrors];
+
 export type usersDeleteUserMeResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: Message;
 };
@@ -999,9 +1248,18 @@ export type usersReadUserMeData = {
     url: '/api/v1/users/me';
 };
 
+export type usersReadUserMeErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type usersReadUserMeError = usersReadUserMeErrors[keyof usersReadUserMeErrors];
+
 export type usersReadUserMeResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
@@ -1009,7 +1267,7 @@ export type usersReadUserMeResponses = {
 export type usersReadUserMeResponse = usersReadUserMeResponses[keyof usersReadUserMeResponses];
 
 export type usersUpdateUserMeData = {
-    body: UserUpdateMe;
+    body: UserUpdateMeWritable;
     path?: never;
     query?: never;
     url: '/api/v1/users/me';
@@ -1017,16 +1275,16 @@ export type usersUpdateUserMeData = {
 
 export type usersUpdateUserMeErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersUpdateUserMeError = usersUpdateUserMeErrors[keyof usersUpdateUserMeErrors];
 
 export type usersUpdateUserMeResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
@@ -1034,7 +1292,7 @@ export type usersUpdateUserMeResponses = {
 export type usersUpdateUserMeResponse = usersUpdateUserMeResponses[keyof usersUpdateUserMeResponses];
 
 export type usersUpdatePasswordMeData = {
-    body: UpdatePassword;
+    body: UpdatePasswordWritable;
     path?: never;
     query?: never;
     url: '/api/v1/users/me/password';
@@ -1042,16 +1300,16 @@ export type usersUpdatePasswordMeData = {
 
 export type usersUpdatePasswordMeErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersUpdatePasswordMeError = usersUpdatePasswordMeErrors[keyof usersUpdatePasswordMeErrors];
 
 export type usersUpdatePasswordMeResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: Message;
 };
@@ -1059,7 +1317,7 @@ export type usersUpdatePasswordMeResponses = {
 export type usersUpdatePasswordMeResponse = usersUpdatePasswordMeResponses[keyof usersUpdatePasswordMeResponses];
 
 export type usersRegisterUserData = {
-    body: UserRegister;
+    body: UserRegisterWritable;
     path?: never;
     query?: never;
     url: '/api/v1/users/signup';
@@ -1067,16 +1325,16 @@ export type usersRegisterUserData = {
 
 export type usersRegisterUserErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersRegisterUserError = usersRegisterUserErrors[keyof usersRegisterUserErrors];
 
 export type usersRegisterUserResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
@@ -1086,9 +1344,6 @@ export type usersRegisterUserResponse = usersRegisterUserResponses[keyof usersRe
 export type usersDeleteUserData = {
     body?: never;
     path: {
-        /**
-         * User Id
-         */
         user_id: string;
     };
     query?: never;
@@ -1097,16 +1352,16 @@ export type usersDeleteUserData = {
 
 export type usersDeleteUserErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersDeleteUserError = usersDeleteUserErrors[keyof usersDeleteUserErrors];
 
 export type usersDeleteUserResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: Message;
 };
@@ -1116,9 +1371,6 @@ export type usersDeleteUserResponse = usersDeleteUserResponses[keyof usersDelete
 export type usersReadUserByIdData = {
     body?: never;
     path: {
-        /**
-         * User Id
-         */
         user_id: string;
     };
     query?: never;
@@ -1127,16 +1379,16 @@ export type usersReadUserByIdData = {
 
 export type usersReadUserByIdErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersReadUserByIdError = usersReadUserByIdErrors[keyof usersReadUserByIdErrors];
 
 export type usersReadUserByIdResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
@@ -1144,11 +1396,8 @@ export type usersReadUserByIdResponses = {
 export type usersReadUserByIdResponse = usersReadUserByIdResponses[keyof usersReadUserByIdResponses];
 
 export type usersUpdateUserData = {
-    body: UserUpdate;
+    body: UserUpdateWritable;
     path: {
-        /**
-         * User Id
-         */
         user_id: string;
     };
     query?: never;
@@ -1157,51 +1406,21 @@ export type usersUpdateUserData = {
 
 export type usersUpdateUserErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
 export type usersUpdateUserError = usersUpdateUserErrors[keyof usersUpdateUserErrors];
 
 export type usersUpdateUserResponses = {
     /**
-     * Successful Response
+     * OK
      */
     200: UserPublic;
 };
 
 export type usersUpdateUserResponse = usersUpdateUserResponses[keyof usersUpdateUserResponses];
-
-export type utilsTestEmailData = {
-    body?: never;
-    path?: never;
-    query: {
-        /**
-         * Email To
-         */
-        email_to: string;
-    };
-    url: '/api/v1/utils/test-email/';
-};
-
-export type utilsTestEmailErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type utilsTestEmailError = utilsTestEmailErrors[keyof utilsTestEmailErrors];
-
-export type utilsTestEmailResponses = {
-    /**
-     * Successful Response
-     */
-    201: Message;
-};
-
-export type utilsTestEmailResponse = utilsTestEmailResponses[keyof utilsTestEmailResponses];
 
 export type utilsHealthCheckData = {
     body?: never;
@@ -1210,717 +1429,47 @@ export type utilsHealthCheckData = {
     url: '/api/v1/utils/health-check/';
 };
 
+export type utilsHealthCheckErrors = {
+    /**
+     * Error
+     */
+    default: DetailError;
+};
+
+export type utilsHealthCheckError = utilsHealthCheckErrors[keyof utilsHealthCheckErrors];
+
 export type utilsHealthCheckResponses = {
     /**
-     * Response Utils-Health Check
-     *
-     * Successful Response
+     * OK
      */
     200: boolean;
 };
 
 export type utilsHealthCheckResponse = utilsHealthCheckResponses[keyof utilsHealthCheckResponses];
 
-export type itemsReadItemsData = {
+export type utilsTestEmailData = {
     body?: never;
     path?: never;
-    query?: {
-        /**
-         * Skip
-         */
-        skip?: number;
-        /**
-         * Limit
-         */
-        limit?: number;
+    query: {
+        email_to: string;
     };
-    url: '/api/v1/items/';
+    url: '/api/v1/utils/test-email/';
 };
 
-export type itemsReadItemsErrors = {
+export type utilsTestEmailErrors = {
     /**
-     * Validation Error
+     * Error
      */
-    422: HTTPValidationError;
+    default: DetailError;
 };
 
-export type itemsReadItemsError = itemsReadItemsErrors[keyof itemsReadItemsErrors];
+export type utilsTestEmailError = utilsTestEmailErrors[keyof utilsTestEmailErrors];
 
-export type itemsReadItemsResponses = {
+export type utilsTestEmailResponses = {
     /**
-     * Successful Response
-     */
-    200: ItemsPublic;
-};
-
-export type itemsReadItemsResponse = itemsReadItemsResponses[keyof itemsReadItemsResponses];
-
-export type itemsCreateItemData = {
-    body: ItemCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/items/';
-};
-
-export type itemsCreateItemErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type itemsCreateItemError = itemsCreateItemErrors[keyof itemsCreateItemErrors];
-
-export type itemsCreateItemResponses = {
-    /**
-     * Successful Response
-     */
-    200: ItemPublic;
-};
-
-export type itemsCreateItemResponse = itemsCreateItemResponses[keyof itemsCreateItemResponses];
-
-export type itemsDeleteItemData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/items/{id}';
-};
-
-export type itemsDeleteItemErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type itemsDeleteItemError = itemsDeleteItemErrors[keyof itemsDeleteItemErrors];
-
-export type itemsDeleteItemResponses = {
-    /**
-     * Successful Response
+     * OK
      */
     200: Message;
 };
 
-export type itemsDeleteItemResponse = itemsDeleteItemResponses[keyof itemsDeleteItemResponses];
-
-export type itemsReadItemData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/items/{id}';
-};
-
-export type itemsReadItemErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type itemsReadItemError = itemsReadItemErrors[keyof itemsReadItemErrors];
-
-export type itemsReadItemResponses = {
-    /**
-     * Successful Response
-     */
-    200: ItemPublic;
-};
-
-export type itemsReadItemResponse = itemsReadItemResponses[keyof itemsReadItemResponses];
-
-export type itemsUpdateItemData = {
-    body: ItemUpdate;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/items/{id}';
-};
-
-export type itemsUpdateItemErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type itemsUpdateItemError = itemsUpdateItemErrors[keyof itemsUpdateItemErrors];
-
-export type itemsUpdateItemResponses = {
-    /**
-     * Successful Response
-     */
-    200: ItemPublic;
-};
-
-export type itemsUpdateItemResponse = itemsUpdateItemResponses[keyof itemsUpdateItemResponses];
-
-export type mediaReadMediaListData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Content Type Prefix
-         *
-         * Filter by MIME prefix, e.g. 'image/'
-         */
-        content_type_prefix?: string | null;
-        /**
-         * Skip
-         */
-        skip?: number;
-        /**
-         * Limit
-         */
-        limit?: number;
-    };
-    url: '/api/v1/media/';
-};
-
-export type mediaReadMediaListErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaReadMediaListError = mediaReadMediaListErrors[keyof mediaReadMediaListErrors];
-
-export type mediaReadMediaListResponses = {
-    /**
-     * Successful Response
-     */
-    200: MediaListPublic;
-};
-
-export type mediaReadMediaListResponse = mediaReadMediaListResponses[keyof mediaReadMediaListResponses];
-
-export type mediaUploadMediaData = {
-    body: Body_media_upload_media;
-    path?: never;
-    query?: never;
-    url: '/api/v1/media/';
-};
-
-export type mediaUploadMediaErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaUploadMediaError = mediaUploadMediaErrors[keyof mediaUploadMediaErrors];
-
-export type mediaUploadMediaResponses = {
-    /**
-     * Successful Response
-     */
-    200: MediaPublic;
-};
-
-export type mediaUploadMediaResponse = mediaUploadMediaResponses[keyof mediaUploadMediaResponses];
-
-export type mediaDeleteMediaData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/media/{id}';
-};
-
-export type mediaDeleteMediaErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaDeleteMediaError = mediaDeleteMediaErrors[keyof mediaDeleteMediaErrors];
-
-export type mediaDeleteMediaResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type mediaDeleteMediaResponse = mediaDeleteMediaResponses[keyof mediaDeleteMediaResponses];
-
-export type mediaReadMediaData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/media/{id}';
-};
-
-export type mediaReadMediaErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaReadMediaError = mediaReadMediaErrors[keyof mediaReadMediaErrors];
-
-export type mediaReadMediaResponses = {
-    /**
-     * Successful Response
-     */
-    200: MediaPublic;
-};
-
-export type mediaReadMediaResponse = mediaReadMediaResponses[keyof mediaReadMediaResponses];
-
-export type mediaUpdateMediaData = {
-    body: MediaUpdate;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/media/{id}';
-};
-
-export type mediaUpdateMediaErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaUpdateMediaError = mediaUpdateMediaErrors[keyof mediaUpdateMediaErrors];
-
-export type mediaUpdateMediaResponses = {
-    /**
-     * Successful Response
-     */
-    200: MediaPublic;
-};
-
-export type mediaUpdateMediaResponse = mediaUpdateMediaResponses[keyof mediaUpdateMediaResponses];
-
-export type mediaDownloadMediaFileData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/media/{id}/file';
-};
-
-export type mediaDownloadMediaFileErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaDownloadMediaFileError = mediaDownloadMediaFileErrors[keyof mediaDownloadMediaFileErrors];
-
-export type mediaDownloadMediaFileResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type mediaConvertMediaToWebpData = {
-    /**
-     * Body
-     */
-    body?: MediaConvertWebpRequest | null;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/media/{id}/convert-webp';
-};
-
-export type mediaConvertMediaToWebpErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type mediaConvertMediaToWebpError = mediaConvertMediaToWebpErrors[keyof mediaConvertMediaToWebpErrors];
-
-export type mediaConvertMediaToWebpResponses = {
-    /**
-     * Successful Response
-     */
-    200: MediaPublic;
-};
-
-export type mediaConvertMediaToWebpResponse = mediaConvertMediaToWebpResponses[keyof mediaConvertMediaToWebpResponses];
-
-export type categoriesReadCategoriesData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Skip
-         */
-        skip?: number;
-        /**
-         * Limit
-         */
-        limit?: number;
-    };
-    url: '/api/v1/categories/';
-};
-
-export type categoriesReadCategoriesErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesReadCategoriesError = categoriesReadCategoriesErrors[keyof categoriesReadCategoriesErrors];
-
-export type categoriesReadCategoriesResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoriesPublic;
-};
-
-export type categoriesReadCategoriesResponse = categoriesReadCategoriesResponses[keyof categoriesReadCategoriesResponses];
-
-export type categoriesCreateCategoryData = {
-    body: CategoryCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/categories/';
-};
-
-export type categoriesCreateCategoryErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesCreateCategoryError = categoriesCreateCategoryErrors[keyof categoriesCreateCategoryErrors];
-
-export type categoriesCreateCategoryResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoryPublic;
-};
-
-export type categoriesCreateCategoryResponse = categoriesCreateCategoryResponses[keyof categoriesCreateCategoryResponses];
-
-export type categoriesDeleteCategoryData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/categories/{id}';
-};
-
-export type categoriesDeleteCategoryErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesDeleteCategoryError = categoriesDeleteCategoryErrors[keyof categoriesDeleteCategoryErrors];
-
-export type categoriesDeleteCategoryResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type categoriesDeleteCategoryResponse = categoriesDeleteCategoryResponses[keyof categoriesDeleteCategoryResponses];
-
-export type categoriesReadCategoryData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/categories/{id}';
-};
-
-export type categoriesReadCategoryErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesReadCategoryError = categoriesReadCategoryErrors[keyof categoriesReadCategoryErrors];
-
-export type categoriesReadCategoryResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoryPublic;
-};
-
-export type categoriesReadCategoryResponse = categoriesReadCategoryResponses[keyof categoriesReadCategoryResponses];
-
-export type categoriesUpdateCategoryData = {
-    body: CategoryUpdate;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/categories/{id}';
-};
-
-export type categoriesUpdateCategoryErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type categoriesUpdateCategoryError = categoriesUpdateCategoryErrors[keyof categoriesUpdateCategoryErrors];
-
-export type categoriesUpdateCategoryResponses = {
-    /**
-     * Successful Response
-     */
-    200: CategoryPublic;
-};
-
-export type categoriesUpdateCategoryResponse = categoriesUpdateCategoryResponses[keyof categoriesUpdateCategoryResponses];
-
-export type postsReadPostsData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Category Id
-         */
-        category_id?: string | null;
-        /**
-         * Status
-         */
-        status?: PostStatus | null;
-        /**
-         * Author Id
-         */
-        author_id?: string | null;
-        /**
-         * Q
-         */
-        q?: string | null;
-        /**
-         * Skip
-         */
-        skip?: number;
-        /**
-         * Limit
-         */
-        limit?: number;
-    };
-    url: '/api/v1/posts/';
-};
-
-export type postsReadPostsErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type postsReadPostsError = postsReadPostsErrors[keyof postsReadPostsErrors];
-
-export type postsReadPostsResponses = {
-    /**
-     * Successful Response
-     */
-    200: PostsPublic;
-};
-
-export type postsReadPostsResponse = postsReadPostsResponses[keyof postsReadPostsResponses];
-
-export type postsCreatePostData = {
-    body: PostCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/posts/';
-};
-
-export type postsCreatePostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type postsCreatePostError = postsCreatePostErrors[keyof postsCreatePostErrors];
-
-export type postsCreatePostResponses = {
-    /**
-     * Successful Response
-     */
-    200: PostPublic;
-};
-
-export type postsCreatePostResponse = postsCreatePostResponses[keyof postsCreatePostResponses];
-
-export type postsDeletePostData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/posts/{id}';
-};
-
-export type postsDeletePostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type postsDeletePostError = postsDeletePostErrors[keyof postsDeletePostErrors];
-
-export type postsDeletePostResponses = {
-    /**
-     * Successful Response
-     */
-    200: Message;
-};
-
-export type postsDeletePostResponse = postsDeletePostResponses[keyof postsDeletePostResponses];
-
-export type postsReadPostData = {
-    body?: never;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/posts/{id}';
-};
-
-export type postsReadPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type postsReadPostError = postsReadPostErrors[keyof postsReadPostErrors];
-
-export type postsReadPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: PostPublic;
-};
-
-export type postsReadPostResponse = postsReadPostResponses[keyof postsReadPostResponses];
-
-export type postsUpdatePostData = {
-    body: PostUpdate;
-    path: {
-        /**
-         * Id
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/posts/{id}';
-};
-
-export type postsUpdatePostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type postsUpdatePostError = postsUpdatePostErrors[keyof postsUpdatePostErrors];
-
-export type postsUpdatePostResponses = {
-    /**
-     * Successful Response
-     */
-    200: PostPublic;
-};
-
-export type postsUpdatePostResponse = postsUpdatePostResponses[keyof postsUpdatePostResponses];
-
-export type privateCreatePrivateUserData = {
-    body: PrivateUserCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/private/users/';
-};
-
-export type privateCreatePrivateUserErrors = {
-    /**
-     * Validation Error
-     */
-    422: HTTPValidationError;
-};
-
-export type privateCreatePrivateUserError = privateCreatePrivateUserErrors[keyof privateCreatePrivateUserErrors];
-
-export type privateCreatePrivateUserResponses = {
-    /**
-     * Successful Response
-     */
-    200: UserPublic;
-};
-
-export type privateCreatePrivateUserResponse = privateCreatePrivateUserResponses[keyof privateCreatePrivateUserResponses];
+export type utilsTestEmailResponse = utilsTestEmailResponses[keyof utilsTestEmailResponses];
