@@ -6,6 +6,7 @@ set -euo pipefail
 PG_ADMIN_URL="${PG_ADMIN_URL:-postgresql://root:password@localhost:5432/postgres}"
 DATABASES=(
   "fast-api-db"
+  "backend-go-db"
   "fullstack-tanstack-db"
   "fullstack-sveltekit-db"
   "react-router-db"

@@ -167,17 +167,25 @@ func (s *Service) Upload(ctx context.Context, actor *middleware.AuthUser, opts U
 	return &pub, nil
 }
 
-func (s *Service) Get(ctx context.Context, id uuid.UUID) (*MediaPublic, error) {
+func (s *Service) Get(ctx context.Context, actor *middleware.AuthUser, id uuid.UUID) (*MediaPublic, error) {
 	m, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if actor != nil && m.OwnerID != actor.ID && !actor.IsSuperuser {
+		return nil, ErrForbidden
 	}
 	pub := s.toPublic(m)
 	return &pub, nil
 }
 
-func (s *Service) List(ctx context.Context, contentTypePrefix string, skip, limit int) (*MediaListPublic, error) {
-	rows, count, err := s.repo.List(ctx, contentTypePrefix, skip, limit)
+func (s *Service) List(ctx context.Context, actor *middleware.AuthUser, contentTypePrefix string, skip, limit int) (*MediaListPublic, error) {
+	var ownerFilter *uuid.UUID
+	if actor != nil && !actor.IsSuperuser {
+		id := actor.ID
+		ownerFilter = &id
+	}
+	rows, count, err := s.repo.List(ctx, ownerFilter, contentTypePrefix, skip, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -186,6 +194,18 @@ func (s *Service) List(ctx context.Context, contentTypePrefix string, skip, limi
 		out = append(out, s.toPublic(m))
 	}
 	return &MediaListPublic{Data: out, Count: count}, nil
+}
+
+// DeleteAllByOwner removes all stored media files belonging to a user (called before user deletion).
+func (s *Service) DeleteAllByOwner(ctx context.Context, ownerID uuid.UUID) error {
+	keys, err := s.repo.ListKeysByOwner(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	for _, key := range keys {
+		_ = s.storage.Delete(ctx, key)
+	}
+	return nil
 }
 
 func (s *Service) Download(ctx context.Context, id uuid.UUID) (*Media, []byte, error) {

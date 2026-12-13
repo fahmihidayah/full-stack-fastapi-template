@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
 	"codeberg.org/gmhafiz/go8/internal/middleware"
@@ -18,14 +19,14 @@ var (
 )
 
 type Repository interface {
-	GetByID(ctx context.Context, id uint64) (*User, error)
+	GetByID(ctx context.Context, id uuid.UUID) (*User, error)
 	GetByEmail(ctx context.Context, email string) (*User, error)
-	GetAuthUserByID(ctx context.Context, id uint64) (*middleware.AuthUser, error)
+	GetAuthUserByID(ctx context.Context, id uuid.UUID) (*middleware.AuthUser, error)
 	List(ctx context.Context, skip, limit int) ([]*User, int, error)
 	Create(ctx context.Context, u *User) (*User, error)
 	Update(ctx context.Context, u *User) (*User, error)
-	UpdatePasswordHash(ctx context.Context, id uint64, hashedPassword string) error
-	Delete(ctx context.Context, id uint64) error
+	UpdatePasswordHash(ctx context.Context, id uuid.UUID, hashedPassword string) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }
 
 type postgresRepo struct {
@@ -36,9 +37,9 @@ func NewRepository(db *sqlx.DB) Repository {
 	return &postgresRepo{db: db}
 }
 
-const userColumns = `id, first_name, middle_name, last_name, full_name, email, password, is_active, is_superuser, verified_at, created_at`
+const userColumns = `id, full_name, email, hashed_password, is_active, is_superuser, created_at`
 
-func (r *postgresRepo) GetByID(ctx context.Context, id uint64) (*User, error) {
+func (r *postgresRepo) GetByID(ctx context.Context, id uuid.UUID) (*User, error) {
 	var u User
 	err := r.db.GetContext(ctx, &u, `SELECT `+userColumns+` FROM users WHERE id = $1`, id)
 	if err != nil {
@@ -62,7 +63,7 @@ func (r *postgresRepo) GetByEmail(ctx context.Context, email string) (*User, err
 	return &u, nil
 }
 
-func (r *postgresRepo) GetAuthUserByID(ctx context.Context, id uint64) (*middleware.AuthUser, error) {
+func (r *postgresRepo) GetAuthUserByID(ctx context.Context, id uuid.UUID) (*middleware.AuthUser, error) {
 	u, err := r.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -95,13 +96,18 @@ func (r *postgresRepo) List(ctx context.Context, skip, limit int) ([]*User, int,
 }
 
 func (r *postgresRepo) Create(ctx context.Context, u *User) (*User, error) {
+	id := u.ID
+	if id == uuid.Nil {
+		id = uuid.New()
+	}
 	now := time.Now().UTC()
 	var created User
 	err := r.db.GetContext(ctx, &created, `
-		INSERT INTO users (first_name, middle_name, last_name, full_name, email, password, is_active, is_superuser, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		INSERT INTO users (id, full_name, email, hashed_password, is_active, is_superuser, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING `+userColumns,
-		u.FirstName, u.MiddleName, u.LastName, u.FullName,
+		id,
+		u.FullName,
 		strings.ToLower(strings.TrimSpace(u.Email)),
 		u.HashedPassword, u.IsActive, u.IsSuperuser, now,
 	)
@@ -118,7 +124,7 @@ func (r *postgresRepo) Update(ctx context.Context, u *User) (*User, error) {
 	var updated User
 	err := r.db.GetContext(ctx, &updated, `
 		UPDATE users
-		SET full_name = $1, email = $2, password = $3, is_active = $4, is_superuser = $5
+		SET full_name = $1, email = $2, hashed_password = $3, is_active = $4, is_superuser = $5
 		WHERE id = $6
 		RETURNING `+userColumns,
 		u.FullName,
@@ -140,8 +146,8 @@ func (r *postgresRepo) Update(ctx context.Context, u *User) (*User, error) {
 	return &updated, nil
 }
 
-func (r *postgresRepo) UpdatePasswordHash(ctx context.Context, id uint64, hashedPassword string) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE users SET password = $1 WHERE id = $2`, hashedPassword, id)
+func (r *postgresRepo) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hashedPassword string) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET hashed_password = $1 WHERE id = $2`, hashedPassword, id)
 	if err != nil {
 		return err
 	}
@@ -152,7 +158,7 @@ func (r *postgresRepo) UpdatePasswordHash(ctx context.Context, id uint64, hashed
 	return nil
 }
 
-func (r *postgresRepo) Delete(ctx context.Context, id uint64) error {
+func (r *postgresRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
 	if err != nil {
 		return err

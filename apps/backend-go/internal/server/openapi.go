@@ -1,0 +1,529 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"codeberg.org/gmhafiz/go8/internal/domain/category"
+	"codeberg.org/gmhafiz/go8/internal/domain/media"
+	"codeberg.org/gmhafiz/go8/internal/domain/post"
+	"codeberg.org/gmhafiz/go8/internal/domain/user"
+)
+
+// FastAPI-matching OpenAPI schema type definitions (avoids Huma duplicate struct names
+// like user.CreateRequest vs post.CreateRequest and produces identical TypeScript types).
+type (
+	UserCreate              user.CreateRequest
+	UserRegister            user.RegisterRequest
+	UserUpdateMe            user.UpdateMeRequest
+	UserUpdate              user.UpdateUserRequest
+	UpdatePassword          user.UpdatePasswordRequest
+	NewPassword             user.ResetPasswordRequest
+	PrivateUserCreate       user.PrivateCreateRequest
+	PostCreate              post.CreateRequest
+	CategoryPublic          category.Category
+	CategoryCreate          category.CreateRequest
+	CategoryUpdate          category.UpdateRequest
+	MediaUpdate             media.UpdateRequest
+	MediaConvertWebpRequest media.ConvertWebPRequest
+)
+
+// Message matches FastAPI's core.schemas.Message response.
+type Message struct {
+	Message string `json:"message"`
+}
+
+// BuildOpenAPISpec constructs a FastAPI-parity OpenAPI 3.1 specification using Huma v2
+// directly from the backend-go domain models.
+func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI {
+	if title == "" {
+		title = "Backend Go API"
+	}
+	if version == "" {
+		version = "0.1.0"
+	}
+
+	cfg := huma.DefaultConfig(title, version)
+	cfg.OpenAPIPath = "/api/v1/openapi"
+	cfg.DocsPath = "/docs"
+	cfg.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"OAuth2PasswordBearer": {
+			Type: "oauth2",
+			Flows: &huma.OAuthFlows{
+				Password: &huma.OAuthFlow{
+					TokenURL: "/api/v1/login/access-token",
+					Scopes:   map[string]string{},
+				},
+			},
+		},
+	}
+
+	api := humachi.New(chi.NewRouter(), cfg)
+	sec := []map[string][]string{{"OAuth2PasswordBearer": {}}}
+
+	// --- Login / Auth ---
+	type BodyLoginAccessToken struct {
+		Username string `json:"username" form:"username" required:"true"`
+		Password string `json:"password" form:"password" required:"true"`
+	}
+	type loginInput struct {
+		Body BodyLoginAccessToken `contentType:"application/x-www-form-urlencoded"`
+	}
+	huma.Register(api, huma.Operation{
+		OperationID: "login-login_access_token",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/login/access-token",
+		Summary:     "Login Access Token",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *loginInput) (*struct{ Body user.Token }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "login-test_token",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/login/test-token",
+		Summary:     "Test Token",
+		Tags:        []string{"login"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{}) (*struct{ Body user.UserPublic }, error) { return nil, nil })
+
+	type emailPathInput struct {
+		Email string `path:"email" format:"email"`
+	}
+	huma.Register(api, huma.Operation{
+		OperationID: "login-recover_password",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/password-recovery/{email}",
+		Summary:     "Recover Password",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *emailPathInput) (*struct{ Body Message }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "login-reset_password",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/reset-password/",
+		Summary:     "Reset Password",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *struct{ Body NewPassword }) (*struct{ Body Message }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "login-recover_password_html_content",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/password-recovery-html-content/{email}",
+		Summary:     "Recover Password Html Content",
+		Tags:        []string{"login"},
+		Security:    sec,
+	}, func(_ context.Context, _ *emailPathInput) (*struct {
+		ContentType string `header:"Content-Type"`
+		Body        string
+	}, error) {
+		return nil, nil
+	})
+
+	// --- Users ---
+	type paginationInput struct {
+		Skip  int `query:"skip" default:"0" minimum:"0"`
+		Limit int `query:"limit" default:"100" minimum:"1" maximum:"100"`
+	}
+	type userIDInput struct {
+		UserID uuid.UUID `path:"user_id"`
+	}
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-read_users",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/users/",
+		Summary:     "Read Users",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *paginationInput) (*struct{ Body user.UsersPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-create_user",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/users/",
+		Summary:     "Create User",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{ Body UserCreate }) (*struct{ Body user.UserPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-read_user_me",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/users/me",
+		Summary:     "Read User Me",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{}) (*struct{ Body user.UserPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-update_user_me",
+		Method:      http.MethodPatch,
+		Path:        "/api/v1/users/me",
+		Summary:     "Update User Me",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{ Body UserUpdateMe }) (*struct{ Body user.UserPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-update_password_me",
+		Method:      http.MethodPatch,
+		Path:        "/api/v1/users/me/password",
+		Summary:     "Update Password Me",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{ Body UpdatePassword }) (*struct{ Body Message }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-delete_user_me",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/users/me",
+		Summary:     "Delete User Me",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{}) (*struct{ Body Message }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-register_user",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/users/signup",
+		Summary:     "Register User",
+		Tags:        []string{"users"},
+	}, func(_ context.Context, _ *struct{ Body UserRegister }) (*struct{ Body user.UserPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-read_user_by_id",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/users/{user_id}",
+		Summary:     "Read User By Id",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *userIDInput) (*struct{ Body user.UserPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-update_user",
+		Method:      http.MethodPatch,
+		Path:        "/api/v1/users/{user_id}",
+		Summary:     "Update User",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		UserID uuid.UUID `path:"user_id"`
+		Body   UserUpdate
+	}) (*struct{ Body user.UserPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-delete_user",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/users/{user_id}",
+		Summary:     "Delete User",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *userIDInput) (*struct{ Body Message }, error) { return nil, nil })
+
+	// --- Posts ---
+	type idPathInput struct {
+		ID uuid.UUID `path:"id"`
+	}
+	type listPostsInput struct {
+		CategoryID string `query:"category_id"`
+		Status     string `query:"status" enum:"draft,published"`
+		AuthorID   string `query:"author_id"`
+		Q          string `query:"q" maxLength:"255"`
+		Skip       int    `query:"skip" default:"0" minimum:"0"`
+		Limit      int    `query:"limit" default:"100" minimum:"1" maximum:"100"`
+	}
+	type PostUpdate struct {
+		Title      *string    `json:"title,omitempty"`
+		Content    *string    `json:"content,omitempty"`
+		Status     *string    `json:"status,omitempty" enum:"draft,published"`
+		CategoryID *uuid.UUID `json:"category_id,omitempty"`
+	}
+
+	huma.Register(api, huma.Operation{
+		OperationID: "posts-read_posts",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/posts/",
+		Summary:     "Read Posts",
+		Tags:        []string{"posts"},
+		Security:    sec,
+	}, func(_ context.Context, _ *listPostsInput) (*struct{ Body post.PostsPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "posts-read_post",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/posts/{id}",
+		Summary:     "Read Post",
+		Tags:        []string{"posts"},
+		Security:    sec,
+	}, func(_ context.Context, _ *idPathInput) (*struct{ Body post.PostPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "posts-create_post",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/posts/",
+		Summary:     "Create Post",
+		Tags:        []string{"posts"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{ Body PostCreate }) (*struct{ Body post.PostPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "posts-update_post",
+		Method:      http.MethodPut,
+		Path:        "/api/v1/posts/{id}",
+		Summary:     "Update Post",
+		Tags:        []string{"posts"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		ID   uuid.UUID `path:"id"`
+		Body PostUpdate
+	}) (*struct{ Body post.PostPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "posts-delete_post",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/posts/{id}",
+		Summary:     "Delete Post",
+		Tags:        []string{"posts"},
+		Security:    sec,
+	}, func(_ context.Context, _ *idPathInput) (*struct{ Body Message }, error) { return nil, nil })
+
+	// --- Categories ---
+	huma.Register(api, huma.Operation{
+		OperationID: "categories-read_categories",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/categories/",
+		Summary:     "Read Categories",
+		Tags:        []string{"categories"},
+		Security:    sec,
+	}, func(_ context.Context, _ *paginationInput) (*struct{ Body category.CategoriesPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "categories-read_category",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/categories/{id}",
+		Summary:     "Read Category",
+		Tags:        []string{"categories"},
+		Security:    sec,
+	}, func(_ context.Context, _ *idPathInput) (*struct{ Body CategoryPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "categories-create_category",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/categories/",
+		Summary:     "Create Category",
+		Tags:        []string{"categories"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{ Body CategoryCreate }) (*struct{ Body CategoryPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "categories-update_category",
+		Method:      http.MethodPut,
+		Path:        "/api/v1/categories/{id}",
+		Summary:     "Update Category",
+		Tags:        []string{"categories"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		ID   uuid.UUID `path:"id"`
+		Body CategoryUpdate
+	}) (*struct{ Body CategoryPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "categories-delete_category",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/categories/{id}",
+		Summary:     "Delete Category",
+		Tags:        []string{"categories"},
+		Security:    sec,
+	}, func(_ context.Context, _ *idPathInput) (*struct{ Body Message }, error) { return nil, nil })
+
+	// --- Media ---
+	type listMediaInput struct {
+		ContentTypePrefix string `query:"content_type_prefix"`
+		Skip              int    `query:"skip" default:"0" minimum:"0"`
+		Limit             int    `query:"limit" default:"100" minimum:"1" maximum:"100"`
+	}
+	type uploadMediaInput struct {
+		RawBody huma.MultipartFormFiles[struct {
+			File          huma.FormFile `form:"file" required:"true"`
+			AltText       string        `form:"alt_text"`
+			ConvertToWebP bool          `form:"convert_to_webp"`
+		}]
+	}
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-upload_media",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/media/",
+		Summary:     "Upload Media",
+		Tags:        []string{"media"},
+		Security:    sec,
+	}, func(_ context.Context, _ *uploadMediaInput) (*struct{ Body media.MediaPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-read_media_list",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/media/",
+		Summary:     "Read Media List",
+		Tags:        []string{"media"},
+		Security:    sec,
+	}, func(_ context.Context, _ *listMediaInput) (*struct{ Body media.MediaListPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-read_media",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/media/{id}",
+		Summary:     "Read Media",
+		Tags:        []string{"media"},
+		Security:    sec,
+	}, func(_ context.Context, _ *idPathInput) (*struct{ Body media.MediaPublic }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-download_media_file",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/media/{id}/file",
+		Summary:     "Download Media File",
+		Tags:        []string{"media"},
+	}, func(_ context.Context, _ *idPathInput) (*struct {
+		ContentType string `header:"Content-Type"`
+		Body        []byte
+	}, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-update_media",
+		Method:      http.MethodPatch,
+		Path:        "/api/v1/media/{id}",
+		Summary:     "Update Media",
+		Tags:        []string{"media"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		ID   uuid.UUID `path:"id"`
+		Body MediaUpdate
+	}) (*struct{ Body media.MediaPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-convert_media_to_webp",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/media/{id}/convert-webp",
+		Summary:     "Convert Media To Webp",
+		Tags:        []string{"media"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		ID   uuid.UUID `path:"id"`
+		Body MediaConvertWebpRequest
+	}) (*struct{ Body media.MediaPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "media-delete_media",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/media/{id}",
+		Summary:     "Delete Media",
+		Tags:        []string{"media"},
+		Security:    sec,
+	}, func(_ context.Context, _ *idPathInput) (*struct{ Body Message }, error) { return nil, nil })
+
+	// --- Utils ---
+	huma.Register(api, huma.Operation{
+		OperationID: "utils-health_check",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/utils/health-check/",
+		Summary:     "Health Check",
+		Tags:        []string{"utils"},
+	}, func(_ context.Context, _ *struct{}) (*struct{ Body bool }, error) { return nil, nil })
+
+	huma.Register(api, huma.Operation{
+		OperationID: "utils-test_email",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/utils/test-email/",
+		Summary:     "Test Email",
+		Tags:        []string{"utils"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		EmailTo string `query:"email_to" required:"true" format:"email"`
+	}) (*struct{ Body Message }, error) {
+		return nil, nil
+	})
+
+	// --- Private (development only) ---
+	if includePrivate {
+		huma.Register(api, huma.Operation{
+			OperationID: "private-create_private_user",
+			Method:      http.MethodPost,
+			Path:        "/api/v1/private/users/",
+			Summary:     "Create Private User",
+			Tags:        []string{"private"},
+		}, func(_ context.Context, _ *struct{ Body PrivateUserCreate }) (*struct{ Body user.UserPublic }, error) {
+			return nil, nil
+		})
+	}
+
+	return api.OpenAPI()
+}
+
+func (s *Server) initOpenAPI() {
+	isDev := strings.EqualFold(s.cfg.API.Env, "development")
+	if !isDev && !s.cfg.API.RunSwagger {
+		return
+	}
+	spec := BuildOpenAPISpec(s.cfg.API.Name, s.Version, isDev)
+	specBytes, err := json.MarshalIndent(spec, "", "  ")
+	if err != nil {
+		return
+	}
+
+	s.router.Get("/api/v1/openapi.json", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(specBytes)
+	})
+	s.router.Get("/docs", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`<!doctype html>
+<html>
+  <head>
+    <title>` + s.cfg.API.Name + ` — API Docs</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body>
+    <script id="api-reference" data-url="/api/v1/openapi.json"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+  </body>
+</html>`))
+	})
+}

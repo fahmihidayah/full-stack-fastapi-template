@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"codeberg.org/gmhafiz/go8/config"
 	"codeberg.org/gmhafiz/go8/internal/utility/security"
 )
@@ -59,11 +61,10 @@ func (m *Seed) SeedSuperuser(ctx context.Context) (bool, error) {
 	now := time.Now().UTC()
 	res, err := m.DB.ExecContext(
 		ctx,
-		`INSERT INTO users (first_name, last_name, full_name, email, password, is_active, is_superuser, verified_at, created_at)
-		 VALUES ($1, $2, $3, $4, $5, TRUE, TRUE, $6, $6)
+		`INSERT INTO users (id, full_name, email, hashed_password, is_active, is_superuser, created_at)
+		 VALUES ($1, $2, $3, $4, TRUE, TRUE, $5)
 		 ON CONFLICT (email) DO NOTHING`,
-		"Admin",
-		"User",
+		uuid.New(),
 		"Admin User",
 		email,
 		hashed,

@@ -33,8 +33,16 @@ type jwtHeader struct {
 type TokenClaims struct {
 	Sub  string `json:"sub"`
 	Type string `json:"type"`
+	Pwf  string `json:"pwf,omitempty"`
 	Iat  int64  `json:"iat"`
 	Exp  int64  `json:"exp"`
+}
+
+// PasswordFingerprint returns a short irreversible fingerprint of a password hash
+// used to bind password-reset tokens to the user's current password so they self-invalidate after use.
+func PasswordFingerprint(hashedPassword string) string {
+	sum := sha256.Sum256([]byte(hashedPassword))
+	return base64.RawURLEncoding.EncodeToString(sum[:12])
 }
 
 // CreateToken signs an HS256 JWT with subject, token type, and expiration duration.
@@ -46,6 +54,22 @@ func CreateToken(subject, tokenType, secretKey string, ttl time.Duration) (strin
 	claims := TokenClaims{
 		Sub:  subject,
 		Type: tokenType,
+		Iat:  now.Unix(),
+		Exp:  now.Add(ttl).Unix(),
+	}
+	return signClaims(claims, secretKey)
+}
+
+// CreatePasswordResetToken signs a single-use password reset JWT bound to the user's current password hash.
+func CreatePasswordResetToken(email, hashedPassword, secretKey string, ttl time.Duration) (string, error) {
+	if secretKey == "" {
+		return "", ErrMissingSecretKey
+	}
+	now := time.Now().UTC()
+	claims := TokenClaims{
+		Sub:  email,
+		Type: TokenTypePasswordReset,
+		Pwf:  PasswordFingerprint(hashedPassword),
 		Iat:  now.Unix(),
 		Exp:  now.Add(ttl).Unix(),
 	}

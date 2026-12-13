@@ -2,6 +2,7 @@ package category
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -44,6 +45,18 @@ func RegisterHTTPEndPoints(
 			sr.Delete("/{id}", h.Delete)
 		})
 	})
+	router.Group(func(r chi.Router) {
+		if authMW != nil {
+			r.Use(authMW)
+		}
+		r.Get("/api/v1/categories", h.List)
+		r.Group(func(sr chi.Router) {
+			if superuserMW != nil {
+				sr.Use(superuserMW)
+			}
+			sr.Post("/api/v1/categories", h.Create)
+		})
+	})
 
 	return h
 }
@@ -63,7 +76,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	skip, limit := parsePagination(r)
 	res, err := h.service.List(r.Context(), skip, limit)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, res)
@@ -89,7 +102,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := h.service.Get(r.Context(), id)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, c)
@@ -117,7 +130,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := h.service.Create(r.Context(), req)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusCreated, c)
@@ -152,7 +165,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := h.service.Update(r.Context(), id, req)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, c)
@@ -179,7 +192,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.Delete(r.Context(), id); err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Category deleted successfully"})
@@ -207,7 +220,7 @@ func writeDetail(w http.ResponseWriter, status int, detail string) {
 	respond.JSON(w, status, map[string]string{"detail": detail})
 }
 
-func handleError(w http.ResponseWriter, err error) {
+func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidName), errors.Is(err, ErrInvalidSlug), errors.Is(err, ErrInvalidDesc):
 		writeDetail(w, http.StatusBadRequest, err.Error())
@@ -216,6 +229,11 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrConflict), errors.Is(err, ErrInUse):
 		writeDetail(w, http.StatusConflict, err.Error())
 	default:
+		slog.ErrorContext(r.Context(), "category handler internal error",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err,
+		)
 		writeDetail(w, http.StatusInternalServerError, "Internal server error")
 	}
 }

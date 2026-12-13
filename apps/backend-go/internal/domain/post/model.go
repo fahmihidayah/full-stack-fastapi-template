@@ -1,6 +1,8 @@
 package post
 
 import (
+	"bytes"
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +19,28 @@ func (s Status) Valid() bool {
 	return s == StatusDraft || s == StatusPublished
 }
 
+// NullableUUID distinguishes between an omitted JSON field and an explicit `null` value
+// so PUT/PATCH /api/v1/posts/{id} with `{"category_id": null}` clears the category.
+type NullableUUID struct {
+	Set   bool
+	Value *uuid.UUID
+}
+
+func (n *NullableUUID) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	trimmed := bytes.TrimSpace(data)
+	if bytes.Equal(trimmed, []byte("null")) {
+		n.Value = nil
+		return nil
+	}
+	var id uuid.UUID
+	if err := json.Unmarshal(trimmed, &id); err != nil {
+		return err
+	}
+	n.Value = &id
+	return nil
+}
+
 // Post represents a post row with joined author & category fields.
 type Post struct {
 	ID           uuid.UUID  `db:"id"`
@@ -26,7 +50,7 @@ type Post struct {
 	ReadingTime  int        `db:"reading_time"`
 	Status       Status     `db:"status"`
 	CategoryID   *uuid.UUID `db:"category_id"`
-	AuthorID     uint64     `db:"author_id"`
+	AuthorID     uuid.UUID  `db:"author_id"`
 	CreatedAt    time.Time  `db:"created_at"`
 	UpdatedAt    time.Time  `db:"updated_at"`
 	PublishedAt  *time.Time `db:"published_at"`
@@ -36,8 +60,8 @@ type Post struct {
 }
 
 type PostAuthor struct {
-	ID   uint64 `json:"id"`
-	Name string `json:"name"`
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 type PostCategory struct {
@@ -50,16 +74,16 @@ type PostCategory struct {
 type PostSummary struct {
 	ID          uuid.UUID     `json:"id"`
 	Title       string        `json:"title"`
-	Excerpt     *string       `json:"excerpt,omitempty"`
+	Excerpt     *string       `json:"excerpt"`
 	ReadingTime int           `json:"reading_time"`
 	Status      Status        `json:"status"`
-	CategoryID  *uuid.UUID    `json:"category_id,omitempty"`
-	AuthorID    uint64        `json:"author_id"`
+	CategoryID  *uuid.UUID    `json:"category_id"`
+	AuthorID    uuid.UUID     `json:"author_id"`
 	CreatedAt   time.Time     `json:"created_at"`
 	UpdatedAt   time.Time     `json:"updated_at"`
-	PublishedAt *time.Time    `json:"published_at,omitempty"`
+	PublishedAt *time.Time    `json:"published_at"`
 	Author      PostAuthor    `json:"author"`
-	Category    *PostCategory `json:"category,omitempty"`
+	Category    *PostCategory `json:"category"`
 }
 
 // PostPublic includes the full serialized Lexical JSON content.
@@ -81,22 +105,22 @@ type CreateRequest struct {
 }
 
 type UpdateRequest struct {
-	Title         *string    `json:"title,omitempty"`
-	Content       *string    `json:"content,omitempty"`
-	Status        *Status    `json:"status,omitempty"`
-	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
-	ClearCategory bool       `json:"clear_category,omitempty"`
+	Title         *string      `json:"title,omitempty"`
+	Content       *string      `json:"content,omitempty"`
+	Status        *Status      `json:"status,omitempty"`
+	CategoryID    NullableUUID `json:"category_id,omitempty"`
+	ClearCategory bool         `json:"clear_category,omitempty"`
 }
 
 type ListFilter struct {
-	VisibleToUserID *uint64 // nil means anonymous (published only) unless IncludeAllDrafts is true
+	VisibleToUserID  *uuid.UUID // nil means anonymous (published only) unless IncludeAllDrafts is true
 	IncludeAllDrafts bool
-	CategoryID      *uuid.UUID
-	Status          *Status
-	AuthorID        *uint64
-	Search          string
-	Skip            int
-	Limit           int
+	CategoryID       *uuid.UUID
+	Status           *Status
+	AuthorID         *uuid.UUID
+	Search           string
+	Skip             int
+	Limit            int
 }
 
 func ToSummary(p *Post) PostSummary {

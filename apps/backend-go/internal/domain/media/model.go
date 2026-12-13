@@ -18,7 +18,7 @@ type Media struct {
 	Width            *int      `db:"width"`
 	Height           *int      `db:"height"`
 	AltText          *string   `db:"alt_text"`
-	OwnerID          uint64    `db:"owner_id"`
+	OwnerID          uuid.UUID `db:"owner_id"`
 	CreatedAt        time.Time `db:"created_at"`
 }
 
@@ -31,10 +31,10 @@ type MediaPublic struct {
 	Size             int64     `json:"size"`
 	StorageBackend   string    `json:"storage_backend"`
 	StorageKey       string    `json:"storage_key"`
-	Width            *int      `json:"width,omitempty"`
-	Height           *int      `json:"height,omitempty"`
-	AltText          *string   `json:"alt_text,omitempty"`
-	OwnerID          uint64    `json:"owner_id"`
+	Width            *int      `json:"width"`
+	Height           *int      `json:"height"`
+	AltText          *string   `json:"alt_text"`
+	OwnerID          uuid.UUID `json:"owner_id"`
 	CreatedAt        time.Time `json:"created_at"`
 	URL              string    `json:"url"`
 }

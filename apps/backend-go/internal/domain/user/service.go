@@ -2,11 +2,13 @@ package user
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net/mail"
-	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"codeberg.org/gmhafiz/go8/config"
 	"codeberg.org/gmhafiz/go8/internal/domain/email"
@@ -15,27 +17,38 @@ import (
 )
 
 var (
-	ErrInvalidCredentials   = errors.New("incorrect email or password")
-	ErrInactiveUser         = errors.New("inactive user")
-	ErrForbidden            = errors.New("the user doesn't have enough privileges")
-	ErrInvalidPassword      = errors.New("password must be between 8 and 128 characters")
-	ErrInvalidEmail         = errors.New("invalid email address")
-	ErrSamePassword         = errors.New("new password cannot be the same as the current one")
-	ErrSuperuserSelfDelete  = errors.New("super users are not allowed to delete themselves")
-	ErrInvalidResetToken    = errors.New("invalid or expired password reset token")
+	ErrInvalidCredentials  = errors.New("incorrect email or password")
+	ErrInactiveUser        = errors.New("inactive user")
+	ErrForbidden           = errors.New("the user doesn't have enough privileges")
+	ErrInvalidPassword     = errors.New("password must be between 8 and 128 characters")
+	ErrInvalidEmail        = errors.New("invalid email address")
+	ErrSamePassword        = errors.New("new password cannot be the same as the current one")
+	ErrSuperuserSelfDelete = errors.New("super users are not allowed to delete themselves")
+	ErrInvalidResetToken   = errors.New("invalid or expired password reset token")
 )
 
-type Service struct {
-	repo   Repository
-	cfg    config.Auth
-	mailer email.Sender
+// MediaCleaner deletes stored media files belonging to a user before user deletion.
+type MediaCleaner interface {
+	DeleteAllByOwner(ctx context.Context, ownerID uuid.UUID) error
 }
 
-func NewService(repo Repository, cfg config.Auth, mailer email.Sender) *Service {
+type Service struct {
+	repo         Repository
+	cfg          config.Auth
+	mailer       email.Sender
+	mediaCleaner MediaCleaner
+}
+
+func NewService(repo Repository, cfg config.Auth, mailer email.Sender, cleaners ...MediaCleaner) *Service {
+	var mc MediaCleaner
+	if len(cleaners) > 0 {
+		mc = cleaners[0]
+	}
 	return &Service{
-		repo:   repo,
-		cfg:    cfg,
-		mailer: mailer,
+		repo:         repo,
+		cfg:          cfg,
+		mailer:       mailer,
+		mediaCleaner: mc,
 	}
 }
 
@@ -62,7 +75,6 @@ func validatePassword(password string) error {
 func (s *Service) Login(ctx context.Context, emailAddr, password string) (*Token, error) {
 	u, err := s.repo.GetByEmail(ctx, emailAddr)
 	if err != nil {
-		// Constant-cost dummy check to mitigate user enumeration timing attacks.
 		security.VerifyDummy(password)
 		return nil, ErrInvalidCredentials
 	}
@@ -79,7 +91,7 @@ func (s *Service) Login(ctx context.Context, emailAddr, password string) (*Token
 	}
 
 	tokenStr, err := security.CreateToken(
-		strconv.FormatUint(u.ID, 10),
+		u.ID.String(),
 		security.TokenTypeAccess,
 		s.cfg.SecretKey,
 		s.cfg.AccessTokenExpire,
@@ -90,7 +102,7 @@ func (s *Service) Login(ctx context.Context, emailAddr, password string) (*Token
 	return &Token{AccessToken: tokenStr, TokenType: "bearer"}, nil
 }
 
-// RecoverPassword dispatches a password reset email if the user exists.
+// RecoverPassword dispatches a single-use password reset email if the user exists.
 // Always returns nil for unknown emails to prevent account enumeration.
 func (s *Service) RecoverPassword(ctx context.Context, rawEmail string) error {
 	u, err := s.repo.GetByEmail(ctx, rawEmail)
@@ -101,9 +113,9 @@ func (s *Service) RecoverPassword(ctx context.Context, rawEmail string) error {
 		return nil
 	}
 
-	resetToken, err := security.CreateToken(
+	resetToken, err := security.CreatePasswordResetToken(
 		u.Email,
-		security.TokenTypePasswordReset,
+		u.HashedPassword,
 		s.cfg.SecretKey,
 		s.cfg.PasswordResetTokenExpire,
 	)
@@ -131,9 +143,9 @@ func (s *Service) RecoverPasswordHTML(ctx context.Context, rawEmail string) (ema
 	if s.mailer == nil {
 		return email.Message{}, errors.New("email service unavailable")
 	}
-	resetToken, err := security.CreateToken(
+	resetToken, err := security.CreatePasswordResetToken(
 		u.Email,
-		security.TokenTypePasswordReset,
+		u.HashedPassword,
 		s.cfg.SecretKey,
 		s.cfg.PasswordResetTokenExpire,
 	)
@@ -147,7 +159,7 @@ func (s *Service) RecoverPasswordHTML(ctx context.Context, rawEmail string) (ema
 	return s.mailer.BuildResetPasswordEmail(u.Email, u.Email, resetToken, validHours)
 }
 
-// ResetPassword validates a password_reset JWT and updates the user's password.
+// ResetPassword validates a single-use password_reset JWT and updates the user's password.
 func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) error {
 	if err := validatePassword(req.NewPassword); err != nil {
 		return err
@@ -163,6 +175,14 @@ func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) e
 	}
 	if !u.IsActive {
 		return ErrInactiveUser
+	}
+
+	// Single-use check: verify token fingerprint matches current password hash.
+	if claims.Pwf != "" {
+		expectedPwf := security.PasswordFingerprint(u.HashedPassword)
+		if subtle.ConstantTimeCompare([]byte(claims.Pwf), []byte(expectedPwf)) != 1 {
+			return ErrInvalidResetToken
+		}
 	}
 
 	hashed, err := security.HashPassword(req.NewPassword)
@@ -186,6 +206,7 @@ func (s *Service) Signup(ctx context.Context, req RegisterRequest) (*UserPublic,
 		return nil, err
 	}
 	created, err := s.repo.Create(ctx, &User{
+		ID:             uuid.New(),
 		Email:          emailAddr,
 		FullName:       req.FullName,
 		HashedPassword: hashed,
@@ -199,7 +220,39 @@ func (s *Service) Signup(ctx context.Context, req RegisterRequest) (*UserPublic,
 	return &pub, nil
 }
 
-// CreateUser allows a superuser to create a user and optionally send a welcome email.
+// CreatePrivateUser creates a user directly (development-only endpoint for E2E tests).
+func (s *Service) CreatePrivateUser(ctx context.Context, req PrivateCreateRequest) (*UserPublic, error) {
+	emailAddr, err := validateEmail(req.Email)
+	if err != nil {
+		return nil, err
+	}
+	if err := validatePassword(req.Password); err != nil {
+		return nil, err
+	}
+	hashed, err := security.HashPassword(req.Password)
+	if err != nil {
+		return nil, err
+	}
+	var fullName *string
+	if trimmed := strings.TrimSpace(req.FullName); trimmed != "" {
+		fullName = &trimmed
+	}
+	created, err := s.repo.Create(ctx, &User{
+		ID:             uuid.New(),
+		Email:          emailAddr,
+		FullName:       fullName,
+		HashedPassword: hashed,
+		IsActive:       true,
+		IsSuperuser:    false,
+	})
+	if err != nil {
+		return nil, err
+	}
+	pub := ToPublic(created)
+	return &pub, nil
+}
+
+// CreateUser allows a superuser to create a user and optionally send a welcome email (never plaintext password).
 func (s *Service) CreateUser(ctx context.Context, req CreateRequest) (*UserPublic, error) {
 	emailAddr, err := validateEmail(req.Email)
 	if err != nil {
@@ -221,6 +274,7 @@ func (s *Service) CreateUser(ctx context.Context, req CreateRequest) (*UserPubli
 		isSuperuser = *req.IsSuperuser
 	}
 	created, err := s.repo.Create(ctx, &User{
+		ID:             uuid.New(),
 		Email:          emailAddr,
 		FullName:       req.FullName,
 		HashedPassword: hashed,
@@ -239,7 +293,7 @@ func (s *Service) CreateUser(ctx context.Context, req CreateRequest) (*UserPubli
 	return &pub, nil
 }
 
-func (s *Service) GetByID(ctx context.Context, actor *middleware.AuthUser, targetID uint64) (*UserPublic, error) {
+func (s *Service) GetByID(ctx context.Context, actor *middleware.AuthUser, targetID uuid.UUID) (*UserPublic, error) {
 	if actor.ID != targetID && !actor.IsSuperuser {
 		return nil, ErrForbidden
 	}
@@ -312,10 +366,13 @@ func (s *Service) DeleteMe(ctx context.Context, actor *middleware.AuthUser) erro
 	if actor.IsSuperuser {
 		return ErrSuperuserSelfDelete
 	}
+	if s.mediaCleaner != nil {
+		_ = s.mediaCleaner.DeleteAllByOwner(ctx, actor.ID)
+	}
 	return s.repo.Delete(ctx, actor.ID)
 }
 
-func (s *Service) UpdateUser(ctx context.Context, targetID uint64, req UpdateUserRequest) (*UserPublic, error) {
+func (s *Service) UpdateUser(ctx context.Context, targetID uuid.UUID, req UpdateUserRequest) (*UserPublic, error) {
 	u, err := s.repo.GetByID(ctx, targetID)
 	if err != nil {
 		return nil, err
@@ -354,9 +411,12 @@ func (s *Service) UpdateUser(ctx context.Context, targetID uint64, req UpdateUse
 	return &pub, nil
 }
 
-func (s *Service) DeleteUser(ctx context.Context, actor *middleware.AuthUser, targetID uint64) error {
+func (s *Service) DeleteUser(ctx context.Context, actor *middleware.AuthUser, targetID uuid.UUID) error {
 	if actor.ID == targetID {
 		return ErrSuperuserSelfDelete
+	}
+	if s.mediaCleaner != nil {
+		_ = s.mediaCleaner.DeleteAllByOwner(ctx, targetID)
 	}
 	return s.repo.Delete(ctx, targetID)
 }

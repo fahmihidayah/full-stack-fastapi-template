@@ -1,0 +1,53 @@
+name: Test Backend Go
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - "apps/backend-go/**"
+      - "compose.go.yml"
+      - ".github/workflows/test-backend-go.yml"
+  pull_request:
+    paths:
+      - "apps/backend-go/**"
+      - "compose.go.yml"
+      - ".github/workflows/test-backend-go.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-backend-go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: apps/backend-go
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/backend-go/go.mod
+          cache-dependency-path: apps/backend-go/go.sum
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Unit tests (race)
+        run: go test -short -race -cover ./...
+
+      - name: Export OpenAPI 3.1 spec
+        run: API_ENV=development go run ./cmd/openapi/main.go > /tmp/openapi-go.json && test -s /tmp/openapi-go.json
+
+      - name: Build binaries
+        run: |
+          go build ./cmd/go8
+          go build ./cmd/migrate
+          go build ./cmd/seed
+          go build ./cmd/openapi

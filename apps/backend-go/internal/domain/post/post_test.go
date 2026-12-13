@@ -33,22 +33,18 @@ func TestLexicalContentValidationAndDerivedFields(t *testing.T) {
 	assert.True(t, strings.HasSuffix(*excerpt, "…"))
 	assert.LessOrEqual(t, len([]rune(*excerpt)), 31)
 
-	// Reject unsafe javascript: URL in link
 	badLink := `{"root":{"type":"root","children":[{"type":"link","url":"javascript:alert(1)","children":[]}]}}`
 	_, err = post.ValidateContent(badLink)
 	assert.ErrorIs(t, err, post.ErrUnsafeURL)
 
-	// Reject unsafe data: URL in image
 	badImg := `{"root":{"type":"root","children":[{"type":"image","src":"data:text/html,<script>alert(1)</script>"}]}}`
 	_, err = post.ValidateContent(badImg)
 	assert.ErrorIs(t, err, post.ErrUnsafeURL)
 
-	// Allow relative image src
 	relImg := `{"root":{"type":"root","children":[{"type":"image","src":"/api/v1/media/123/file"}]}}`
 	_, err = post.ValidateContent(relImg)
 	assert.NoError(t, err)
 
-	// Reject non-root document
 	_, err = post.ValidateContent(`{"root":{"type":"paragraph","children":[]}}`)
 	assert.ErrorIs(t, err, post.ErrInvalidLexical)
 }
@@ -121,6 +117,10 @@ func TestPostHandlersDraftVisibilityAndPermissions(t *testing.T) {
 	repo := newMemPostRepo()
 	svc := post.NewService(repo)
 
+	authorID := uuid.New()
+	otherUserID := uuid.New()
+	catID := uuid.New()
+
 	var currentActor *middleware.AuthUser
 	optionalAuth := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -143,9 +143,9 @@ func TestPostHandlersDraftVisibilityAndPermissions(t *testing.T) {
 	r := chi.NewRouter()
 	post.RegisterHTTPEndPoints(r, svc, requiredAuth, optionalAuth)
 
-	// Author creates a draft post
-	currentActor = &middleware.AuthUser{ID: 10, IsActive: true}
-	body, _ := json.Marshal(post.CreateRequest{Title: "My Draft", Content: validLexical})
+	// Author creates a draft post with category_id
+	currentActor = &middleware.AuthUser{ID: authorID, IsActive: true}
+	body, _ := json.Marshal(post.CreateRequest{Title: "My Draft", Content: validLexical, CategoryID: &catID})
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/posts/", strings.NewReader(string(body))))
 	require.Equal(t, http.StatusCreated, rec.Code)
@@ -153,6 +153,9 @@ func TestPostHandlersDraftVisibilityAndPermissions(t *testing.T) {
 	var created post.PostPublic
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
 	assert.Equal(t, post.StatusDraft, created.Status)
+	assert.Equal(t, authorID, created.AuthorID)
+	require.NotNil(t, created.CategoryID)
+	assert.Equal(t, catID, *created.CategoryID)
 	assert.Nil(t, created.PublishedAt)
 
 	// Anonymous user cannot see draft
@@ -161,21 +164,22 @@ func TestPostHandlersDraftVisibilityAndPermissions(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/posts/"+created.ID.String(), nil))
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 
-	// Other user cannot update draft
-	currentActor = &middleware.AuthUser{ID: 20, IsActive: true}
+	// Other user cannot update draft via PUT
+	currentActor = &middleware.AuthUser{ID: otherUserID, IsActive: true}
 	rec = httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/api/v1/posts/"+created.ID.String(), strings.NewReader(`{"title":"Hijack"}`)))
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/posts/"+created.ID.String(), strings.NewReader(`{"title":"Hijack"}`)))
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 
-	// Author publishes draft
-	currentActor = &middleware.AuthUser{ID: 10, IsActive: true}
+	// Author publishes draft via PUT (FastAPI parity) AND clears category_id via explicit null
+	currentActor = &middleware.AuthUser{ID: authorID, IsActive: true}
 	rec = httptest.NewRecorder()
-	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPatch, "/api/v1/posts/"+created.ID.String(), strings.NewReader(`{"status":"published"}`)))
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/posts/"+created.ID.String(), strings.NewReader(`{"status":"published","category_id":null}`)))
 	require.Equal(t, http.StatusOK, rec.Code)
 	var updated post.PostPublic
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &updated))
 	assert.Equal(t, post.StatusPublished, updated.Status)
 	assert.NotNil(t, updated.PublishedAt)
+	assert.Nil(t, updated.CategoryID)
 
 	// Anonymous user can now list and read published post
 	currentActor = nil

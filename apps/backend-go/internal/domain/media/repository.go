@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,7 +16,8 @@ var ErrNotFound = errors.New("media not found")
 type Repository interface {
 	Create(ctx context.Context, m *Media) (*Media, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*Media, error)
-	List(ctx context.Context, contentTypePrefix string, skip, limit int) ([]*Media, int, error)
+	List(ctx context.Context, ownerID *uuid.UUID, contentTypePrefix string, skip, limit int) ([]*Media, int, error)
+	ListKeysByOwner(ctx context.Context, ownerID uuid.UUID) ([]string, error)
 	Update(ctx context.Context, m *Media) (*Media, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -65,28 +67,50 @@ func escapeLike(s string) string {
 	return s
 }
 
-func (r *postgresRepo) List(ctx context.Context, contentTypePrefix string, skip, limit int) ([]*Media, int, error) {
+func (r *postgresRepo) List(ctx context.Context, ownerID *uuid.UUID, contentTypePrefix string, skip, limit int) ([]*Media, int, error) {
 	var (
-		count int
-		rows  []*Media
-		err   error
+		conds []string
+		args  []any
 	)
-	if prefix := strings.TrimSpace(contentTypePrefix); prefix != "" {
-		pattern := escapeLike(prefix) + "%"
-		if err = r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM media WHERE content_type ILIKE $1 ESCAPE '\'`, pattern); err != nil {
-			return nil, 0, err
-		}
-		err = r.db.SelectContext(ctx, &rows, `SELECT `+mediaColumns+` FROM media WHERE content_type ILIKE $1 ESCAPE '\' ORDER BY created_at DESC, id ASC LIMIT $2 OFFSET $3`, pattern, limit, skip)
-	} else {
-		if err = r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM media`); err != nil {
-			return nil, 0, err
-		}
-		err = r.db.SelectContext(ctx, &rows, `SELECT `+mediaColumns+` FROM media ORDER BY created_at DESC, id ASC LIMIT $1 OFFSET $2`, limit, skip)
+	addArg := func(v any) string {
+		args = append(args, v)
+		return fmt.Sprintf("$%d", len(args))
 	}
-	if err != nil {
+
+	if ownerID != nil {
+		conds = append(conds, fmt.Sprintf("owner_id = %s", addArg(*ownerID)))
+	}
+	if prefix := strings.TrimSpace(contentTypePrefix); prefix != "" {
+		conds = append(conds, fmt.Sprintf(`content_type ILIKE %s ESCAPE '\'`, addArg(escapeLike(prefix)+"%")))
+	}
+
+	whereClause := ""
+	if len(conds) > 0 {
+		whereClause = " WHERE " + strings.Join(conds, " AND ")
+	}
+
+	var count int
+	if err := r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM media`+whereClause, args...); err != nil {
+		return nil, 0, err
+	}
+
+	limitPlaceholder := addArg(limit)
+	offsetPlaceholder := addArg(skip)
+	var rows []*Media
+	query := `SELECT ` + mediaColumns + ` FROM media` + whereClause +
+		fmt.Sprintf(` ORDER BY created_at DESC, id ASC LIMIT %s OFFSET %s`, limitPlaceholder, offsetPlaceholder)
+	if err := r.db.SelectContext(ctx, &rows, query, args...); err != nil {
 		return nil, 0, err
 	}
 	return rows, count, nil
+}
+
+func (r *postgresRepo) ListKeysByOwner(ctx context.Context, ownerID uuid.UUID) ([]string, error) {
+	var keys []string
+	if err := r.db.SelectContext(ctx, &keys, `SELECT storage_key FROM media WHERE owner_id = $1`, ownerID); err != nil {
+		return nil, err
+	}
+	return keys, nil
 }
 
 func (r *postgresRepo) Update(ctx context.Context, m *Media) (*Media, error) {

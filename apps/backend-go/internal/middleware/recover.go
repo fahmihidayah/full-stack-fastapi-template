@@ -1,29 +1,25 @@
 package middleware
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
-
-	"github.com/go-chi/chi/v5/middleware"
 )
 
-// Recovery adapted from https://github.com/go-chi/chi/blob/master/middleware/recoverer.go
-// Avoids dumping request headers, cookies, or bodies to prevent credential leakage.
+// Recovery recovers from panics, logs structured error + stack trace via slog
+// without dumping headers/cookies/bodies, and returns a clean JSON 500 response.
 func Recovery(next http.Handler) http.Handler {
 	fn := func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rvr := recover(); rvr != nil && rvr != http.ErrAbortHandler {
 				defer r.Body.Close()
 
-				logEntry := middleware.GetLogEntry(r)
-				if logEntry != nil {
-					logEntry.Panic(rvr, debug.Stack())
-				} else {
-					debug.PrintStack()
-				}
-
-				log.Printf("PANIC: %v | request: %s %s\n", rvr, r.Method, r.URL.Path)
+				slog.ErrorContext(r.Context(), "http_panic_recovered",
+					"panic", rvr,
+					"method", r.Method,
+					"path", r.URL.Path,
+					"stack", string(debug.Stack()),
+				)
 
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusInternalServerError)

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
 	"log"
 	"log/slog"
@@ -16,15 +15,9 @@ import (
 	"runtime"
 	"strings"
 	"syscall"
-	"time"
 
-	"entgo.io/ent"
-	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
-	"github.com/gmhafiz/scs/v2"
 	"github.com/go-chi/chi/v5"
 	chiMiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/go-playground/validator/v10"
 	_ "github.com/jackc/pgx/v5"
 	"github.com/jmoiron/sqlx"
 	"github.com/jwalton/gchalk"
@@ -32,21 +25,15 @@ import (
 	"github.com/redis/go-redis/extra/redisotel/v9"
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/cors"
-	"go.nhat.io/otelsql"
-	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 	"golang.org/x/mod/modfile"
 
 	"codeberg.org/gmhafiz/go8/config"
 	"codeberg.org/gmhafiz/go8/database"
-	"codeberg.org/gmhafiz/go8/logger"
-	"codeberg.org/gmhafiz/go8/third_party/otlp"
-	//_ "codeberg.org/gmhafiz/go8/docs"
-	"codeberg.org/gmhafiz/go8/ent/gen"
 	"codeberg.org/gmhafiz/go8/internal/middleware"
+	"codeberg.org/gmhafiz/go8/logger"
 	db "codeberg.org/gmhafiz/go8/third_party/database"
-	"codeberg.org/gmhafiz/go8/third_party/postgresstore"
+	"codeberg.org/gmhafiz/go8/third_party/otlp"
 	redisLib "codeberg.org/gmhafiz/go8/third_party/redis"
-	"codeberg.org/gmhafiz/go8/third_party/validate"
 )
 
 type Server struct {
@@ -55,19 +42,14 @@ type Server struct {
 
 	db   *sql.DB
 	sqlx *sqlx.DB
-	ent  *gen.Client
 
 	cache   *redis.Client
 	cluster *redis.ClusterClient
 
-	session       *scs.SessionManager
-	sessionCloser *postgresstore.PostgresStore
-
 	otlp *middleware.Config
 
-	validator *validator.Validate
-	cors      *cors.Cors
-	router    *chi.Mux
+	cors   *cors.Cors
+	router *chi.Mux
 
 	httpServer *http.Server
 }
@@ -94,6 +76,13 @@ func WithVersion(version string) Options {
 	}
 }
 
+func WithConfig(cfg *config.Config) Options {
+	return func(opts *Server) error {
+		opts.cfg = cfg
+		return nil
+	}
+}
+
 func defaultServer() *Server {
 	return &Server{
 		cfg:    config.New(),
@@ -113,24 +102,37 @@ func (s *Server) Init() {
 	s.newOpenTelemetry()
 	s.newRedis()
 	s.NewDatabase()
-	s.newValidator()
-	s.newAuthentication()
 	s.newRouter()
 	s.setGlobalMiddleware()
 	s.InitDomains()
 }
 
 func (s *Server) initLog() {
-	slog.SetDefault(slog.New(logger.NewTraceHandler(
+	format := s.cfg.API.LogFormat
+	if format == "" {
+		if strings.EqualFold(s.cfg.API.Env, "development") {
+			format = "text"
+		} else {
+			format = "json"
+		}
+	}
+	slog.SetDefault(slog.New(logger.NewHandler(
 		os.Stdout,
-		&slog.HandlerOptions{},
+		logger.Options{
+			Level:  logger.ParseLevel(s.cfg.API.LogLevel),
+			Format: format,
+		},
 	)))
 }
 
 func (s *Server) setCors() {
+	origins := s.cfg.Cors.AllowedOrigins
+	if len(origins) == 0 && s.cfg.API.FrontendHost != "" {
+		origins = []string{s.cfg.API.FrontendHost}
+	}
 	s.cors = cors.New(
 		cors.Options{
-			AllowedOrigins: s.cfg.Cors.AllowedOrigins,
+			AllowedOrigins: origins,
 			AllowedMethods: []string{
 				http.MethodHead,
 				http.MethodGet,
@@ -191,39 +193,7 @@ func (s *Server) NewDatabase() {
 	s.sqlx.SetMaxOpenConns(s.cfg.Database.MaxConnectionPool)
 	s.sqlx.SetMaxIdleConns(s.cfg.Database.MaxIdleConnections)
 	s.sqlx.SetConnMaxLifetime(s.cfg.Database.ConnectionsMaxLifeTime)
-
-	dsn := fmt.Sprintf("postgres://%s:%d/%s?sslmode=%s&user=%s&password=%s",
-		s.cfg.Database.Host,
-		s.cfg.Database.Port,
-		s.cfg.Database.Name,
-		s.cfg.Database.SslMode,
-		s.cfg.Database.User,
-		s.cfg.Database.Pass,
-	)
 	s.db = s.sqlx.DB
-	s.newEnt(dsn)
-}
-
-func (s *Server) newValidator() {
-	s.validator = validate.New()
-}
-
-func (s *Server) newAuthentication() {
-	manager := scs.New()
-	manager.Store = postgresstore.New(s.sqlx.DB)
-	manager.CtxStore = postgresstore.New(s.sqlx.DB)
-	manager.Lifetime = s.cfg.Session.Duration
-	manager.Cookie.Name = s.cfg.Session.Name
-	manager.Cookie.Domain = s.cfg.Session.Domain
-	manager.Cookie.HttpOnly = s.cfg.Session.HTTPOnly
-	manager.Cookie.Path = s.cfg.Session.Path
-	manager.Cookie.Persist = true
-	manager.Cookie.SameSite = http.SameSite(s.cfg.Session.SameSite)
-	manager.Cookie.Secure = s.cfg.Session.Secure
-
-	s.sessionCloser = postgresstore.NewWithCleanupInterval(s.sqlx.DB, 30*time.Minute)
-
-	s.session = manager
 }
 
 func (s *Server) newRouter() {
@@ -234,16 +204,16 @@ func (s *Server) setGlobalMiddleware() {
 	s.router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusNotFound)
-		_, _ = w.Write([]byte(`{"message": "endpoint not found"}`))
+		_, _ = w.Write([]byte(`{"detail":"Not found"}`))
 	})
+	s.router.Use(chiMiddleware.RequestID)
+	s.router.Use(middleware.RequestIDHeader)
 	s.router.Use(middleware.SecurityHeaders)
 	s.router.Use(s.cors.Handler)
 	s.router.Use(middleware.Otlp(s.cfg.OpenTelemetry.Enable))
-	s.router.Use(middleware.JSON)
-	s.router.Use(middleware.LoadAndSave(s.session))
 	s.router.Use(middleware.Audit)
 	if s.cfg.API.RequestLog {
-		s.router.Use(chiMiddleware.Logger)
+		s.router.Use(middleware.RequestLogger)
 	}
 	s.router.Use(middleware.Recovery)
 }
@@ -286,18 +256,6 @@ func (s *Server) Run() {
 		ReadHeaderTimeout: s.cfg.API.ReadHeaderTimeout,
 	}
 
-	fmt.Println(`            .,*/(#####(/*,.                               .,*((###(/*.
-        .*(%%%%%%%%%%%%%%#/.                           .*#%%%%####%%%%#/.
-      ./#%%%%#(/,,...,,***.           .......          *#%%%#*.   ,(%%%#/.
-     .(#%%%#/.                    .*(#%%%%%%%##/,.     ,(%%%#*    ,(%%%#*.
-    .*#%%%#/.    ..........     .*#%%%%#(/((#%%%%(,     ,/#%%%#(/#%%%#(,
-    ./#%%%(*    ,#%%%%%%%%(*   .*#%%%#*     .*#%%%#,      *(%%%%%%%#(,.
-    ./#%%%#*    ,(((##%%%%(*   ,/%%%%/.      .(%%%#/   .*#%%%#(*/(#%%%#/,
-     ,#%%%#(.        ,#%%%(*   ,/%%%%/.      .(%%%#/  ,/%%%#/.    .*#%%%(,
-      *#%%%%(*.      ,#%%%(*   .*#%%%#*     ./#%%%#,  ,(%%%#*      .(%%%#*
-       ,(#%%%%%##(((##%%%%(*    .*#%%%%#(((##%%%%(,   .*#%%%##(///(#%%%#/.
-         .*/###%%%%%%%###(/,      .,/##%%%%%##(/,.      .*(##%%%%%%##(*,
-              .........                ......                .......`)
 	go func() {
 		start(s)
 	}()
@@ -309,13 +267,13 @@ func (s *Server) Config() *config.Config {
 	return s.cfg
 }
 
+func (s *Server) Router() *chi.Mux {
+	return s.router
+}
+
 // PrintAllRegisteredRoutes prints all registered routes from Chi router.
-// definitely can be an extension to the router instead.
 func (s *Server) PrintAllRegisteredRoutes(exceptions ...string) {
-	exceptions = append(exceptions, "/swagger")
-
 	walkFunc := func(method string, path string, handler http.Handler, middlewares ...func(http.Handler) http.Handler) error {
-
 		for _, val := range exceptions {
 			if strings.HasPrefix(path, val) {
 				return nil
@@ -333,8 +291,7 @@ func (s *Server) PrintAllRegisteredRoutes(exceptions ...string) {
 			fmt.Printf("%s", gchalk.White(fmt.Sprintf("%-8s", method)))
 		}
 
-		//fmt.Printf("%-25s %60s\n", path, getHandler(getModName(), handler))
-		fmt.Printf("%s", strPad(path, 25, "-", "RIGHT"))
+		fmt.Printf("%s", strPad(path, 35, "-", "RIGHT"))
 		fmt.Printf("%s\n", strPad(getHandler(getModName(), handler), 60, "-", "LEFT"))
 
 		return nil
@@ -342,66 +299,8 @@ func (s *Server) PrintAllRegisteredRoutes(exceptions ...string) {
 	if err := chi.Walk(s.router, walkFunc); err != nil {
 		fmt.Print(err)
 	}
-
-	if s.cfg.API.RunSwagger {
-		fmt.Printf("%s", gchalk.Green(fmt.Sprintf("%-8s", "GET")))
-		fmt.Printf("/swagger\n")
-	}
 }
 
-func (s *Server) newEnt(dsn string) {
-	driverName, err := otelsql.Register(dialect.Postgres,
-		otelsql.AllowRoot(),
-		otelsql.TraceQueryWithoutArgs(),
-		otelsql.WithSystem(semconv.DBSystemPostgreSQL),
-	)
-	if err != nil {
-		log.Println(err)
-	}
-	otelDB, err := sql.Open(driverName, dsn)
-	if err != nil {
-		log.Println(err)
-	}
-	drv := entsql.OpenDB(dialect.Postgres, otelDB)
-	client := gen.NewClient(gen.Driver(drv))
-
-	client.Use(func(next ent.Mutator) ent.Mutator {
-		return ent.MutateFunc(func(ctx context.Context, mutation ent.Mutation) (ent.Value, error) {
-			meta, ok := ctx.Value(middleware.KeyAuditID).(middleware.Event)
-			if !ok {
-				return next.Mutate(ctx, mutation)
-			}
-
-			val, err := next.Mutate(ctx, mutation)
-
-			meta.Table = mutation.Type()
-			meta.Action = middleware.Action(mutation.Op().String())
-
-			if strings.EqualFold(mutation.Type(), "User") {
-				meta.NewValues = "[redacted]"
-			} else {
-				newValues, _ := json.Marshal(val)
-				meta.NewValues = string(newValues)
-			}
-			log.Println(meta)
-
-			return val, err
-		})
-	})
-
-	s.ent = client
-}
-
-// StrPad returns the input string padded on the left, right or both sides using padType to the specified padding length padLength.
-//
-// Example:
-// input := "Codes";
-// StrPad(input, 10, " ", "RIGHT")        // produces "Codes     "
-// StrPad(input, 10, "-=", "LEFT")        // produces "=-=-=Codes"
-// StrPad(input, 10, "_", "BOTH")         // produces "__Codes___"
-// StrPad(input, 6, "___", "RIGHT")       // produces "Codes_"
-// StrPad(input, 3, "*", "RIGHT")         // produces "Codes"
-// taken from // https://gist.github.com/asessa/3aaec43d93044fc42b7c6d5f728cb039
 func strPad(input string, padLength int, padString string, padType string) string {
 	var output string
 
@@ -431,36 +330,37 @@ func strPad(input string, padLength int, padString string, padType string) strin
 }
 
 func getHandler(projectName string, handler http.Handler) (funcName string) {
-	// https://github.com/go-chi/chi/issues/424
 	funcName = runtime.FuncForPC(reflect.ValueOf(handler).Pointer()).Name()
 	base := filepath.Base(funcName)
 
 	nameSplit := strings.Split(funcName, "")
-	names := nameSplit[len(projectName):]
-	path := strings.Join(names, "")
+	if len(nameSplit) > len(projectName) {
+		names := nameSplit[len(projectName):]
+		path := strings.Join(names, "")
+		pathSplit := strings.Split(path, "/")
+		if len(pathSplit) > 1 {
+			path = strings.Join(pathSplit[:len(pathSplit)-1], "/")
+		}
 
-	pathSplit := strings.Split(path, "/")
-	path = strings.Join(pathSplit[:len(pathSplit)-1], "/")
-
-	sFull := strings.Split(base, ".")
-	s := sFull[len(sFull)-1:]
-
-	s = strings.Split(s[0], "")
-	if len(s) <= 4 && len(sFull) >= 3 {
-		s = sFull[len(sFull)-3 : len(sFull)-2]
-		return "@" + gchalk.Blue(strings.Join(s, ""))
+		sFull := strings.Split(base, ".")
+		s := sFull[len(sFull)-1:]
+		s = strings.Split(s[0], "")
+		if len(s) <= 4 && len(sFull) >= 3 {
+			s = sFull[len(sFull)-3 : len(sFull)-2]
+			return "@" + gchalk.Blue(strings.Join(s, ""))
+		}
+		if len(s) > 3 {
+			s = s[:len(s)-3]
+		}
+		return path + "@" + gchalk.Blue(strings.Join(s, ""))
 	}
-	s = s[:len(s)-3]
-	funcName = strings.Join(s, "")
-
-	return path + "@" + gchalk.Blue(funcName)
+	return base
 }
 
-// adapted from https://stackoverflow.com/a/63393712/1033134
 func getModName() string {
 	goModBytes, err := os.ReadFile("go.mod")
 	if err != nil {
-		os.Exit(0)
+		return ""
 	}
 	return modfile.ModulePath(goModBytes)
 }
@@ -468,7 +368,7 @@ func getModName() string {
 func start(s *Server) {
 	log.Printf("Serving at %s:%s\n", s.cfg.API.Host, s.cfg.API.Port)
 	err := s.httpServer.ListenAndServe()
-	if err != nil {
+	if err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
 }
@@ -481,12 +381,13 @@ func gracefulShutdown(ctx context.Context, s *Server) error {
 
 	log.Println("Shutting down...")
 
-	ctx, shutdown := context.WithTimeout(ctx, s.Config().API.GracefulTimeout*time.Second)
+	ctx, shutdown := context.WithTimeout(ctx, s.Config().API.GracefulTimeout)
 	defer shutdown()
 
-	err := s.httpServer.Shutdown(ctx)
-	if err != nil {
-		log.Println(err)
+	if s.httpServer != nil {
+		if err := s.httpServer.Shutdown(ctx); err != nil {
+			log.Println(err)
+		}
 	}
 	s.closeResources(ctx)
 
@@ -494,10 +395,16 @@ func gracefulShutdown(ctx context.Context, s *Server) error {
 }
 
 func (s *Server) closeResources(ctx context.Context) {
-	_ = s.sqlx.Close()
-	_ = s.ent.Close()
-	s.cluster.Shutdown(ctx)
-	s.cache.Shutdown(ctx)
-	s.sessionCloser.StopCleanup()
-	defer s.otlp.Cancel()
+	if s.sqlx != nil {
+		_ = s.sqlx.Close()
+	}
+	if s.cluster != nil {
+		_ = s.cluster.Close()
+	}
+	if s.cache != nil {
+		_ = s.cache.Close()
+	}
+	if s.otlp != nil && s.otlp.Cancel != nil {
+		s.otlp.Cancel()
+	}
 }

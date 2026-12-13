@@ -78,7 +78,7 @@ func TestCategoryHandlersCRUDAndPermissions(t *testing.T) {
 	repo := newMemCatRepo()
 	svc := category.NewService(repo)
 
-	currentActor := &middleware.AuthUser{ID: 1, IsActive: true, IsSuperuser: true}
+	currentActor := &middleware.AuthUser{ID: uuid.New(), IsActive: true, IsSuperuser: true}
 	injectAuth := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			next.ServeHTTP(w, r.WithContext(middleware.WithAuthUser(r.Context(), currentActor)))
@@ -103,7 +103,7 @@ func TestCategoryHandlersCRUDAndPermissions(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, rec.Code)
 
 	// Non-superuser can list/get but cannot create/delete
-	currentActor = &middleware.AuthUser{ID: 2, IsActive: true, IsSuperuser: false}
+	currentActor = &middleware.AuthUser{ID: uuid.New(), IsActive: true, IsSuperuser: false}
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/categories/", nil))
 	assert.Equal(t, http.StatusOK, rec.Code)
@@ -113,7 +113,7 @@ func TestCategoryHandlersCRUDAndPermissions(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 
 	// Superuser can update & delete
-	currentActor = &middleware.AuthUser{ID: 1, IsActive: true, IsSuperuser: true}
+	currentActor = &middleware.AuthUser{ID: uuid.New(), IsActive: true, IsSuperuser: true}
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/categories/"+created.ID.String(), strings.NewReader(`{"name":"AI Systems"}`)))
 	assert.Equal(t, http.StatusOK, rec.Code)

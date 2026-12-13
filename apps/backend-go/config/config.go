@@ -16,10 +16,8 @@ type Config struct {
 
 	Database
 	Cache
-	Elasticsearch
 
 	OpenTelemetry
-	Session
 }
 
 func New() *Config {
@@ -37,8 +35,6 @@ func New() *Config {
 		Media:         NewMedia(),
 		Database:      DataStore(),
 		Cache:         NewCache(),
-		Elasticsearch: ElasticSearch(),
-		Session:       NewSession(),
 		OpenTelemetry: NewOpenTelemetry(),
 	}
 }

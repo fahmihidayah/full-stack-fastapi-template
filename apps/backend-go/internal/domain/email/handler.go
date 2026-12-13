@@ -1,6 +1,8 @@
 package email
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -11,11 +13,16 @@ import (
 )
 
 type Handler struct {
-	sender Sender
+	sender    Sender
+	dbPing    func(ctx context.Context) error
 }
 
-func NewHandler(sender Sender) *Handler {
-	return &Handler{sender: sender}
+func NewHandler(sender Sender, dbPing ...func(ctx context.Context) error) *Handler {
+	var ping func(ctx context.Context) error
+	if len(dbPing) > 0 {
+		ping = dbPing[0]
+	}
+	return &Handler{sender: sender, dbPing: ping}
 }
 
 func RegisterHTTPEndPoints(
@@ -23,8 +30,9 @@ func RegisterHTTPEndPoints(
 	sender Sender,
 	authMiddleware func(http.Handler) http.Handler,
 	superuserMiddleware func(http.Handler) http.Handler,
+	dbPing ...func(ctx context.Context) error,
 ) *Handler {
-	h := NewHandler(sender)
+	h := NewHandler(sender, dbPing...)
 
 	router.Route("/api/v1/utils", func(r chi.Router) {
 		r.Get("/health-check/", h.HealthCheck)
@@ -52,7 +60,14 @@ func RegisterHTTPEndPoints(
 // @Produce json
 // @Success 200 {boolean} bool
 // @Router /api/v1/utils/health-check [get]
-func (h *Handler) HealthCheck(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) HealthCheck(w http.ResponseWriter, r *http.Request) {
+	if h.dbPing != nil {
+		if err := h.dbPing(r.Context()); err != nil {
+			slog.ErrorContext(r.Context(), "health check database ping failed", "error", err)
+			respond.JSON(w, http.StatusServiceUnavailable, map[string]string{"detail": "Database unavailable"})
+			return
+		}
+	}
 	respond.JSON(w, http.StatusOK, true)
 }
 
@@ -80,6 +95,7 @@ func (h *Handler) TestEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	msg, err := h.sender.BuildTestEmail(emailTo)
 	if err != nil {
+		slog.ErrorContext(r.Context(), "failed to render test email template", "error", err)
 		respond.JSON(w, http.StatusInternalServerError, map[string]string{"detail": "Failed to render email template"})
 		return
 	}

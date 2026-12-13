@@ -11,7 +11,6 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"
 
 	"codeberg.org/gmhafiz/go8/config"
-	_ "codeberg.org/gmhafiz/go8/ent/gen/runtime"
 	"codeberg.org/gmhafiz/go8/internal/utility/database"
 )
 

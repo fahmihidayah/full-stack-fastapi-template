@@ -1,0 +1,46 @@
+# Docker Compose override to swap `backend` from FastAPI to Go (`apps/backend-go`)
+# Usage: docker compose -f compose.yml -f compose.go.yml up --build
+services:
+  backend:
+    image: backend-go:latest
+    build:
+      context: apps/backend-go
+      dockerfile: Dockerfile
+      args:
+        VERSION: ${VERSION:-dev}
+    environment:
+      API_NAME: ${PROJECT_NAME:-Backend Go API}
+      API_ENV: ${FASTAPI_ENV:-production}
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      API_FRONTEND_HOST: ${FRONTEND_HOST:-http://localhost:3000}
+      DB_DRIVER: postgres
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: app
+      DB_USER: postgres
+      DB_PASS: ${POSTGRES_PASSWORD:?Variable not set}
+      DB_SSL_MODE: disable
+      AUTH_SECRET_KEY: ${SECRET_KEY:?Variable not set}
+      ADMIN_EMAIL: ${FIRST_SUPERUSER:?Variable not set}
+      ADMIN_PASSWORD: ${FIRST_SUPERUSER_PASSWORD:?Variable not set}
+      EMAIL_SMTP_HOST: ${SMTP_HOST:-}
+      EMAIL_SMTP_USER: ${SMTP_USER:-}
+      EMAIL_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM_EMAIL: ${EMAILS_FROM_EMAIL:-}
+      MEDIA_STORAGE_BACKEND: ${MEDIA_STORAGE_BACKEND:-local}
+      MEDIA_LOCAL_DIR: ${MEDIA_LOCAL_DIR:-uploads}
+      MEDIA_LOCAL_BASE_URL: ${MEDIA_LOCAL_BASE_URL:-}
+      MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
+      MEDIA_S3_REGION: ${MEDIA_S3_REGION:-us-east-1}
+      MEDIA_S3_ENDPOINT_URL: ${MEDIA_S3_ENDPOINT_URL:-}
+      MEDIA_S3_ACCESS_KEY_ID: ${MEDIA_S3_ACCESS_KEY_ID:-}
+      MEDIA_S3_SECRET_ACCESS_KEY: ${MEDIA_S3_SECRET_ACCESS_KEY:-}
+      MEDIA_S3_PUBLIC_URL: ${MEDIA_S3_PUBLIC_URL:-}
+      MEDIA_MAX_FILE_SIZE_MB: ${MEDIA_MAX_FILE_SIZE_MB:-20}
+      MEDIA_AUTO_CONVERT_IMAGES_TO_WEBP: ${MEDIA_AUTO_CONVERT_IMAGES_TO_WEBP:-false}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8000/api/v1/utils/health-check/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

@@ -1,27 +1,27 @@
 package user
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // User represents a row in the users table.
 type User struct {
-	ID             uint64     `db:"id"`
-	FirstName      *string    `db:"first_name"`
-	MiddleName     *string    `db:"middle_name"`
-	LastName       *string    `db:"last_name"`
-	FullName       *string    `db:"full_name"`
-	Email          string     `db:"email"`
-	HashedPassword string     `db:"password"`
-	IsActive       bool       `db:"is_active"`
-	IsSuperuser    bool       `db:"is_superuser"`
-	VerifiedAt     *time.Time `db:"verified_at"`
-	CreatedAt      time.Time  `db:"created_at"`
+	ID             uuid.UUID `db:"id"`
+	FullName       *string   `db:"full_name"`
+	Email          string    `db:"email"`
+	HashedPassword string    `db:"hashed_password"`
+	IsActive       bool      `db:"is_active"`
+	IsSuperuser    bool      `db:"is_superuser"`
+	CreatedAt      time.Time `db:"created_at"`
 }
 
 // UserPublic is the safe JSON representation of a user (never exposes password).
 type UserPublic struct {
-	ID          uint64    `json:"id"`
+	ID          uuid.UUID `json:"id"`
 	Email       string    `json:"email"`
-	FullName    *string   `json:"full_name,omitempty"`
+	FullName    *string   `json:"full_name"`
 	IsActive    bool      `json:"is_active"`
 	IsSuperuser bool      `json:"is_superuser"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -52,8 +52,8 @@ type Token struct {
 }
 
 type LoginRequest struct {
-	Email    string `json:"email"`
-	Username string `json:"username"`
+	Email    string `json:"email,omitempty"`
+	Username string `json:"username,omitempty"`
 	Password string `json:"password"`
 }
 
@@ -69,6 +69,14 @@ type CreateRequest struct {
 	FullName    *string `json:"full_name,omitempty"`
 	IsActive    *bool   `json:"is_active,omitempty"`
 	IsSuperuser *bool   `json:"is_superuser,omitempty"`
+}
+
+// PrivateCreateRequest matches FastAPI's PrivateUserCreate payload (dev-only).
+type PrivateCreateRequest struct {
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	FullName   string `json:"full_name"`
+	IsVerified bool   `json:"is_verified,omitempty"`
 }
 
 type UpdateMeRequest struct {

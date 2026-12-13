@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -15,10 +16,10 @@ import (
 )
 
 type stubLookup struct {
-	users map[uint64]*middleware.AuthUser
+	users map[uuid.UUID]*middleware.AuthUser
 }
 
-func (s *stubLookup) GetAuthUserByID(_ context.Context, id uint64) (*middleware.AuthUser, error) {
+func (s *stubLookup) GetAuthUserByID(_ context.Context, id uuid.UUID) (*middleware.AuthUser, error) {
 	return s.users[id], nil
 }
 
@@ -38,15 +39,17 @@ func TestSecurityHeaders(t *testing.T) {
 	assert.Contains(t, rec.Header().Get("Strict-Transport-Security"), "max-age=")
 }
 
-func TestRateLimiter(t *testing.T) {
+func TestRateLimiterAndTrustedProxy(t *testing.T) {
 	rl := middleware.NewRateLimiter(2, time.Minute)
 	h := rl.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
+	// Spoofed X-Forwarded-For from untrusted client must NOT bypass rate limit
 	for i := 0; i < 2; i++ {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/login/access-token", nil)
 		req.RemoteAddr = "203.0.113.10:12345"
+		req.Header.Set("X-Forwarded-For", "198.51.100."+string(rune('1'+i)))
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		assert.Equal(t, http.StatusOK, rec.Code)
@@ -54,18 +57,43 @@ func TestRateLimiter(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/login/access-token", nil)
 	req.RemoteAddr = "203.0.113.10:12345"
+	req.Header.Set("X-Forwarded-For", "198.51.100.99")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusTooManyRequests, rec.Code)
+	assert.NotEmpty(t, rec.Header().Get("Retry-After"))
+
+	// Trusted proxy honors X-Forwarded-For
+	trustedRL := middleware.NewRateLimiter(1, time.Minute, "10.0.0.0/8")
+	th := trustedRL.Middleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	r1 := httptest.NewRequest(http.MethodPost, "/", nil)
+	r1.RemoteAddr = "10.0.0.5:4321"
+	r1.Header.Set("X-Forwarded-For", "198.51.100.1")
+	rec = httptest.NewRecorder()
+	th.ServeHTTP(rec, r1)
+	assert.Equal(t, http.StatusOK, rec.Code)
+
+	r2 := httptest.NewRequest(http.MethodPost, "/", nil)
+	r2.RemoteAddr = "10.0.0.5:4321"
+	r2.Header.Set("X-Forwarded-For", "198.51.100.2")
+	rec = httptest.NewRecorder()
+	th.ServeHTTP(rec, r2)
+	assert.Equal(t, http.StatusOK, rec.Code)
 }
 
 func TestAuthenticateJWTAndRequireSuperuser(t *testing.T) {
 	secret := "jwt-middleware-test-secret"
+	adminID := uuid.New()
+	userID := uuid.New()
+	inactiveID := uuid.New()
+
 	lookup := &stubLookup{
-		users: map[uint64]*middleware.AuthUser{
-			1: {ID: 1, Email: "admin@example.com", IsActive: true, IsSuperuser: true},
-			2: {ID: 2, Email: "user@example.com", IsActive: true, IsSuperuser: false},
-			3: {ID: 3, Email: "inactive@example.com", IsActive: false, IsSuperuser: false},
+		users: map[uuid.UUID]*middleware.AuthUser{
+			adminID:    {ID: adminID, Email: "admin@example.com", IsActive: true, IsSuperuser: true},
+			userID:     {ID: userID, Email: "user@example.com", IsActive: true, IsSuperuser: false},
+			inactiveID: {ID: inactiveID, Email: "inactive@example.com", IsActive: false, IsSuperuser: false},
 		},
 	}
 
@@ -84,7 +112,7 @@ func TestAuthenticateJWTAndRequireSuperuser(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, rec.Code)
 
 	// Normal user -> 403 on superuser route
-	userTok, _ := security.CreateToken("2", security.TokenTypeAccess, secret, time.Hour)
+	userTok, _ := security.CreateToken(userID.String(), security.TokenTypeAccess, secret, time.Hour)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer "+userTok)
 	rec = httptest.NewRecorder()
@@ -92,7 +120,7 @@ func TestAuthenticateJWTAndRequireSuperuser(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 
 	// Inactive user -> 400
-	inactiveTok, _ := security.CreateToken("3", security.TokenTypeAccess, secret, time.Hour)
+	inactiveTok, _ := security.CreateToken(inactiveID.String(), security.TokenTypeAccess, secret, time.Hour)
 	req = httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer "+inactiveTok)
 	rec = httptest.NewRecorder()
@@ -100,7 +128,7 @@ func TestAuthenticateJWTAndRequireSuperuser(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 
 	// Superuser -> 200
-	adminTok, _ := security.CreateToken("1", security.TokenTypeAccess, secret, time.Hour)
+	adminTok, _ := security.CreateToken(adminID.String(), security.TokenTypeAccess, secret, time.Hour)
 	req = httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("Authorization", "Bearer "+adminTok)
 	rec = httptest.NewRecorder()

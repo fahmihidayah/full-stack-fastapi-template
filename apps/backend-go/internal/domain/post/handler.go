@@ -2,6 +2,7 @@ package post
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -43,9 +44,23 @@ func RegisterHTTPEndPoints(
 				pr.Use(authMW)
 			}
 			pr.Post("/", h.Create)
+			pr.Put("/{id}", h.Update)
 			pr.Patch("/{id}", h.Update)
 			pr.Delete("/{id}", h.Delete)
 		})
+	})
+	// Non-trailing-slash aliases
+	router.Group(func(pub chi.Router) {
+		if optionalAuthMW != nil {
+			pub.Use(optionalAuthMW)
+		}
+		pub.Get("/api/v1/posts", h.List)
+	})
+	router.Group(func(pr chi.Router) {
+		if authMW != nil {
+			pr.Use(authMW)
+		}
+		pr.Post("/api/v1/posts", h.Create)
 	})
 
 	return h
@@ -91,7 +106,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		f.Status = &st
 	}
 	if rawAuthor := r.URL.Query().Get("author_id"); rawAuthor != "" {
-		aid, err := strconv.ParseUint(rawAuthor, 10, 64)
+		aid, err := uuid.Parse(rawAuthor)
 		if err != nil {
 			writeDetail(w, http.StatusBadRequest, "Invalid author_id")
 			return
@@ -101,7 +116,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 
 	res, err := h.service.List(r.Context(), actor, f)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, res)
@@ -127,7 +142,7 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.service.Get(r.Context(), actor, id)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, res)
@@ -159,7 +174,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.service.Create(r.Context(), actor, req)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusCreated, res)
@@ -198,7 +213,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.service.Update(r.Context(), actor, id, req)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, res)
@@ -229,7 +244,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.Delete(r.Context(), actor, id); err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Post deleted successfully"})
@@ -257,7 +272,7 @@ func writeDetail(w http.ResponseWriter, status int, detail string) {
 	respond.JSON(w, status, map[string]string{"detail": detail})
 }
 
-func handleError(w http.ResponseWriter, err error) {
+func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidTitle), errors.Is(err, ErrInvalidStatus),
 		errors.Is(err, ErrContentTooLong), errors.Is(err, ErrInvalidJSON),
@@ -268,6 +283,11 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound), errors.Is(err, ErrCategoryNotFound):
 		writeDetail(w, http.StatusNotFound, err.Error())
 	default:
+		slog.ErrorContext(r.Context(), "post handler internal error",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err,
+		)
 		writeDetail(w, http.StatusInternalServerError, "Internal server error")
 	}
 }

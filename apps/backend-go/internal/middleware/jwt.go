@@ -3,8 +3,9 @@ package middleware
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"codeberg.org/gmhafiz/go8/internal/utility/security"
 )
@@ -13,16 +14,16 @@ const KeyAuthUser key = "auth_user"
 
 // AuthUser represents the authenticated user attached to a request context.
 type AuthUser struct {
-	ID          uint64
+	ID          uuid.UUID
 	Email       string
 	FullName    string
 	IsActive    bool
 	IsSuperuser bool
 }
 
-// UserLookup resolves an AuthUser by ID for JWT authentication.
+// UserLookup resolves an AuthUser by UUID for JWT authentication.
 type UserLookup interface {
-	GetAuthUserByID(ctx context.Context, id uint64) (*AuthUser, error)
+	GetAuthUserByID(ctx context.Context, id uuid.UUID) (*AuthUser, error)
 }
 
 // WithAuthUser returns a derived context containing the given AuthUser.
@@ -100,8 +101,8 @@ func resolveBearerUser(r *http.Request, secretKey string, lookup UserLookup) (*A
 		return nil, http.StatusUnauthorized, "Could not validate credentials"
 	}
 
-	userID, err := strconv.ParseUint(claims.Sub, 10, 64)
-	if err != nil || userID == 0 {
+	userID, err := uuid.Parse(claims.Sub)
+	if err != nil || userID == uuid.Nil {
 		return nil, http.StatusUnauthorized, "Could not validate credentials"
 	}
 

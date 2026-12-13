@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
@@ -24,15 +25,14 @@ import (
 )
 
 type memUserRepo struct {
-	nextID uint64
-	users  map[uint64]*user.User
+	users map[uuid.UUID]*user.User
 }
 
 func newMemUserRepo() *memUserRepo {
-	return &memUserRepo{nextID: 1, users: map[uint64]*user.User{}}
+	return &memUserRepo{users: map[uuid.UUID]*user.User{}}
 }
 
-func (m *memUserRepo) GetByID(_ context.Context, id uint64) (*user.User, error) {
+func (m *memUserRepo) GetByID(_ context.Context, id uuid.UUID) (*user.User, error) {
 	u, ok := m.users[id]
 	if !ok {
 		return nil, user.ErrNotFound
@@ -51,7 +51,7 @@ func (m *memUserRepo) GetByEmail(_ context.Context, emailAddr string) (*user.Use
 	return nil, user.ErrNotFound
 }
 
-func (m *memUserRepo) GetAuthUserByID(ctx context.Context, id uint64) (*middleware.AuthUser, error) {
+func (m *memUserRepo) GetAuthUserByID(ctx context.Context, id uuid.UUID) (*middleware.AuthUser, error) {
 	u, err := m.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -87,8 +87,9 @@ func (m *memUserRepo) Create(_ context.Context, u *user.User) (*user.User, error
 		}
 	}
 	cp := *u
-	cp.ID = m.nextID
-	m.nextID++
+	if cp.ID == uuid.Nil {
+		cp.ID = uuid.New()
+	}
 	cp.CreatedAt = time.Now().UTC()
 	m.users[cp.ID] = &cp
 	out := cp
@@ -110,7 +111,7 @@ func (m *memUserRepo) Update(_ context.Context, u *user.User) (*user.User, error
 	return &out, nil
 }
 
-func (m *memUserRepo) UpdatePasswordHash(_ context.Context, id uint64, hash string) error {
+func (m *memUserRepo) UpdatePasswordHash(_ context.Context, id uuid.UUID, hash string) error {
 	u, ok := m.users[id]
 	if !ok {
 		return user.ErrNotFound
@@ -119,7 +120,7 @@ func (m *memUserRepo) UpdatePasswordHash(_ context.Context, id uint64, hash stri
 	return nil
 }
 
-func (m *memUserRepo) Delete(_ context.Context, id uint64) error {
+func (m *memUserRepo) Delete(_ context.Context, id uuid.UUID) error {
 	if _, ok := m.users[id]; !ok {
 		return user.ErrNotFound
 	}
@@ -140,19 +141,24 @@ func TestUserAuthAndCRUDFlows(t *testing.T) {
 	r := chi.NewRouter()
 	authMW := middleware.AuthenticateJWT(authCfg.SecretKey, repo)
 	user.RegisterHTTPEndPoints(r, svc, authMW, middleware.RequireSuperuser, nil)
+	user.RegisterPrivateEndpoints(r, svc)
 
-	// 1. Signup
+	// 1. Signup returns UUID id
 	signupBody := `{"email":"alice@example.com","password":"password123","full_name":"Alice"}`
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/users/signup", strings.NewReader(signupBody)))
 	require.Equal(t, http.StatusCreated, rec.Code)
+
+	var signedUp user.UserPublic
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &signedUp))
+	assert.NotEqual(t, uuid.Nil, signedUp.ID)
 
 	// Duplicate signup -> 409
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/users/signup", strings.NewReader(signupBody)))
 	assert.Equal(t, http.StatusConflict, rec.Code)
 
-	// 2. Wrong password -> 400 (verifying auth bypass is fixed!)
+	// 2. Wrong password -> 400
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/login/access-token", strings.NewReader(`{"email":"alice@example.com","password":"wrongpassword"}`)))
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
@@ -191,20 +197,34 @@ func TestUserAuthAndCRUDFlows(t *testing.T) {
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/password-recovery/nobody@example.com", nil))
 	assert.Equal(t, http.StatusOK, rec.Code)
 
-	// 6. Reset password rejects access token (type confusion) and accepts password_reset token
+	// 6. Reset password rejects access token and enforces single-use password_reset token
 	badReset, _ := json.Marshal(user.ResetPasswordRequest{Token: tok.AccessToken, NewPassword: "anotherpassword789"})
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/reset-password/", bytes.NewReader(badReset)))
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 
-	resetTok, err := security.CreateToken("alice@example.com", security.TokenTypePasswordReset, authCfg.SecretKey, time.Hour)
+	aliceRow, err := repo.GetByEmail(context.Background(), "alice@example.com")
+	require.NoError(t, err)
+	resetTok, err := security.CreatePasswordResetToken("alice@example.com", aliceRow.HashedPassword, authCfg.SecretKey, time.Hour)
 	require.NoError(t, err)
 	goodReset, _ := json.Marshal(user.ResetPasswordRequest{Token: resetTok, NewPassword: "resetpassword789"})
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/reset-password/", bytes.NewReader(goodReset)))
 	assert.Equal(t, http.StatusOK, rec.Code)
 
-	// 7. Legacy bcrypt hash transparently upgrades to Argon2id on login
+	// Reusing the same reset token must fail (single-use)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/reset-password/", bytes.NewReader(goodReset)))
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+
+	// 7. Dev-only private user creation endpoint
+	privBody := `{"email":"private@example.com","password":"password123","full_name":"Private User"}`
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/private/users/", strings.NewReader(privBody)))
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), "private@example.com")
+
+	// 8. Legacy bcrypt hash transparently upgrades to Argon2id on login
 	legacyHash, _ := bcrypt.GenerateFromPassword([]byte("legacyPass99"), bcrypt.MinCost)
 	legacyUser, err := repo.Create(context.Background(), &user.User{
 		Email:          "legacy@example.com",
@@ -217,7 +237,7 @@ func TestUserAuthAndCRUDFlows(t *testing.T) {
 	upgraded, _ := repo.GetByID(context.Background(), legacyUser.ID)
 	assert.Contains(t, upgraded.HashedPassword, "$argon2id$")
 
-	// 8. Superuser cannot self-delete
+	// 9. Superuser cannot self-delete
 	admin, _ := repo.Create(context.Background(), &user.User{
 		Email:       "admin@example.com",
 		IsActive:    true,

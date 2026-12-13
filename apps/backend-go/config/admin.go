@@ -17,12 +17,16 @@ func NewAdmin() Admin {
 	var admin Admin
 	envconfig.MustProcess("ADMIN", &admin)
 	if _, ok := os.LookupEnv("ADMIN_EMAIL"); !ok {
-		if legacy := os.Getenv("AUTH_FIRST_SUPERUSER"); legacy != "" {
+		if v := os.Getenv("FIRST_SUPERUSER"); v != "" {
+			admin.Email = v
+		} else if legacy := os.Getenv("AUTH_FIRST_SUPERUSER"); legacy != "" {
 			admin.Email = legacy
 		}
 	}
 	if _, ok := os.LookupEnv("ADMIN_PASSWORD"); !ok {
-		if legacy := os.Getenv("AUTH_FIRST_SUPERUSER_PASSWORD"); legacy != "" {
+		if v := os.Getenv("FIRST_SUPERUSER_PASSWORD"); v != "" {
+			admin.Password = v
+		} else if legacy := os.Getenv("AUTH_FIRST_SUPERUSER_PASSWORD"); legacy != "" {
 			admin.Password = legacy
 		}
 	}

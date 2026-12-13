@@ -2,11 +2,13 @@ package user
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
 	"codeberg.org/gmhafiz/go8/internal/middleware"
 	"codeberg.org/gmhafiz/go8/internal/utility/request"
@@ -66,16 +68,42 @@ func RegisterHTTPEndPoints(
 				sr.Delete("/{userID}", h.DeleteUser)
 			})
 		})
-
+		// Non-trailing-slash aliases matching FastAPI clients
 		r.Group(func(sr chi.Router) {
 			if superuserMW != nil {
 				sr.Use(superuserMW)
 			}
+			sr.Get("/api/v1/users", h.ReadUsers)
+			sr.Post("/api/v1/users", h.CreateUser)
 			sr.Post("/api/v1/password-recovery-html-content/{email}", h.RecoverPasswordHTML)
 		})
 	})
 
 	return h
+}
+
+// RegisterPrivateEndpoints mounts development-only endpoints (e.g. POST /api/v1/private/users/)
+// matching FastAPI's private_router for E2E test user provisioning.
+func RegisterPrivateEndpoints(router *chi.Mux, service *Service) *Handler {
+	h := NewHandler(service)
+	router.Post("/api/v1/private/users/", h.CreatePrivateUser)
+	router.Post("/api/v1/private/users", h.CreatePrivateUser)
+	return h
+}
+
+// CreatePrivateUser creates a new user directly without authentication (development only).
+func (h *Handler) CreatePrivateUser(w http.ResponseWriter, r *http.Request) {
+	var req PrivateCreateRequest
+	if err := request.DecodeJSON(w, r, &req); err != nil {
+		writeDetail(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	pub, err := h.service.CreatePrivateUser(r.Context(), req)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, pub)
 }
 
 // LoginAccessToken authenticates a user and returns a JWT access token.
@@ -117,7 +145,7 @@ func (h *Handler) LoginAccessToken(w http.ResponseWriter, r *http.Request) {
 
 	tok, err := h.service.Login(r.Context(), emailAddr, password)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, tok)
@@ -140,7 +168,7 @@ func (h *Handler) TestToken(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.GetByID(r.Context(), actor, actor.ID)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -179,7 +207,7 @@ func (h *Handler) RecoverPasswordHTML(w http.ResponseWriter, r *http.Request) {
 	emailAddr := chi.URLParam(r, "email")
 	msg, err := h.service.RecoverPasswordHTML(r.Context(), emailAddr)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -206,7 +234,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.ResetPassword(r.Context(), req); err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
@@ -231,7 +259,7 @@ func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.Signup(r.Context(), req)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusCreated, pub)
@@ -254,7 +282,7 @@ func (h *Handler) ReadUserMe(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.GetByID(r.Context(), actor, actor.ID)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -286,7 +314,7 @@ func (h *Handler) UpdateUserMe(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.UpdateMe(r.Context(), actor, req)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -316,7 +344,7 @@ func (h *Handler) UpdatePasswordMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.UpdateMyPassword(r.Context(), actor, req); err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Password updated successfully"})
@@ -339,7 +367,7 @@ func (h *Handler) DeleteUserMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.DeleteMe(r.Context(), actor); err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
@@ -361,7 +389,7 @@ func (h *Handler) ReadUsers(w http.ResponseWriter, r *http.Request) {
 	skip, limit := parsePagination(r)
 	res, err := h.service.List(r.Context(), skip, limit)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, res)
@@ -389,7 +417,7 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.CreateUser(r.Context(), req)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusCreated, pub)
@@ -414,14 +442,14 @@ func (h *Handler) ReadUserByID(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusUnauthorized, "Not authenticated")
 		return
 	}
-	targetID, err := strconv.ParseUint(chi.URLParam(r, "userID"), 10, 64)
+	targetID, err := uuid.Parse(chi.URLParam(r, "userID"))
 	if err != nil {
 		writeDetail(w, http.StatusBadRequest, "Invalid user ID")
 		return
 	}
 	pub, err := h.service.GetByID(r.Context(), actor, targetID)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -444,7 +472,7 @@ func (h *Handler) ReadUserByID(w http.ResponseWriter, r *http.Request) {
 // @Failure 409 {object} map[string]string
 // @Router /api/v1/users/{userID} [patch]
 func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
-	targetID, err := strconv.ParseUint(chi.URLParam(r, "userID"), 10, 64)
+	targetID, err := uuid.Parse(chi.URLParam(r, "userID"))
 	if err != nil {
 		writeDetail(w, http.StatusBadRequest, "Invalid user ID")
 		return
@@ -456,7 +484,7 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.UpdateUser(r.Context(), targetID, req)
 	if err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -481,13 +509,13 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusUnauthorized, "Not authenticated")
 		return
 	}
-	targetID, err := strconv.ParseUint(chi.URLParam(r, "userID"), 10, 64)
+	targetID, err := uuid.Parse(chi.URLParam(r, "userID"))
 	if err != nil {
 		writeDetail(w, http.StatusBadRequest, "Invalid user ID")
 		return
 	}
 	if err := h.service.DeleteUser(r.Context(), actor, targetID); err != nil {
-		handleServiceError(w, err)
+		handleServiceError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
@@ -515,7 +543,7 @@ func writeDetail(w http.ResponseWriter, status int, detail string) {
 	respond.JSON(w, status, map[string]string{"detail": detail})
 }
 
-func handleServiceError(w http.ResponseWriter, err error) {
+func handleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidCredentials), errors.Is(err, ErrInvalidResetToken):
 		writeDetail(w, http.StatusBadRequest, err.Error())
@@ -528,6 +556,11 @@ func handleServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrEmailConflict):
 		writeDetail(w, http.StatusConflict, err.Error())
 	default:
+		slog.ErrorContext(r.Context(), "user handler internal error",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err,
+		)
 		writeDetail(w, http.StatusInternalServerError, "Internal server error")
 	}
 }

@@ -6,257 +6,96 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math/rand"
 	"net/http"
-	"time"
-
-	"codeberg.org/gmhafiz/go8/config"
-	"codeberg.org/gmhafiz/go8/internal/domain/book"
+	"net/url"
+	"os"
+	"strings"
 )
 
-// Version is injected using ldflags during build time
-const Version = "v0.1.0"
-
-var url = ""
-
 func main() {
-	log.Printf("Starting e2e API version: %s\n", Version)
-	cfg := config.New()
-
-	url = fmt.Sprintf("http://%s:%s", cfg.API.Host, cfg.API.Port)
-
-	waitForAPI(fmt.Sprintf("%s/api/health/readiness", url))
-
-	run()
-}
-
-func run() {
-	testBook()
-
-	log.Println("all tests have passed.")
-}
-
-func testBook() {
-	testEmptyBook()
-	id := testAddOneBook()
-	id = testGetOneBook(id)
-	testUpdateBook(id)
-	testDeleteOneBook(id)
-}
-
-func testEmptyBook() {
-	resp, err := http.Get(fmt.Sprintf("%s/api/v1/book", url))
-	if err != nil {
-		log.Fatalln(err)
+	baseURL := os.Getenv("API_BASE_URL")
+	if baseURL == "" {
+		baseURL = "http://localhost:3080"
 	}
-	defer resp.Body.Close()
-
-	got, err := io.ReadAll(resp.Body)
-	if err != nil {
-		log.Fatalln(err)
+	adminEmail := os.Getenv("ADMIN_EMAIL")
+	if adminEmail == "" {
+		adminEmail = "admin@example.com"
 	}
-
-	if status := resp.StatusCode; status != http.StatusOK {
-		log.Printf("handler returned wrong status code: got %v want %v",
-			status, http.StatusOK)
-	}
-
-	expected, _ := json.Marshal(make([]*book.Res, 0))
-
-	if !bytes.Equal(expected, got) {
-		log.Printf("handler returned unexpected body: got %v want %v", string(got), expected)
-	}
-
-	log.Println("testEmptyBook passes")
-}
-
-func testAddOneBook() uint64 {
-	want := &book.CreateRequest{
-		Title:         "test01",
-		PublishedDate: "2020-02-02",
-		ImageURL:      "https://example.com/image.png",
-		Description:   "test01",
-	}
-
-	bR, _ := json.Marshal(want)
-
-	resp, err := http.Post(
-		fmt.Sprintf("%s/api/v1/book", url),
-		"Content-Type: application/json",
-		bytes.NewBuffer(bR),
-	)
-	if err != nil {
-		log.Fatalln(err)
-	}
-	defer resp.Body.Close()
-
-	gotBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		log.Fatalln(err)
-	}
-
-	got := book.Res{}
-	err = json.Unmarshal(gotBody, &got)
-	if err != nil {
-		log.Println(err)
-	}
-
-	if resp.StatusCode != http.StatusCreated {
-		log.Printf("error code want %d, got %d", http.StatusCreated, resp.StatusCode)
-	}
-
-	if want.Title != got.Title && want.Description != got.Description && want.
-		ImageURL != got.ImageURL && want.PublishedDate != got.PublishedDate.String() {
-		log.Printf("want %v, got %v\n", want, got)
-	}
-
-	log.Println("testAddOneBook passes")
-	return got.ID
-}
-
-func testGetOneBook(id uint64) uint64 {
-	client := &http.Client{}
-
-	url := fmt.Sprintf("%s/api/v1/book/%d", url, id)
-	req, err := http.NewRequest(http.MethodGet, url, nil)
-	if err != nil {
-		log.Fatalln(err)
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Fatalln(err)
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		log.Fatalln(err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		log.Fatalf("error code fail, want %d, got %d\n", http.StatusOK, resp.StatusCode)
-	}
-
-	got := book.Res{}
-	err = json.Unmarshal(respBody, &got)
-	if err != nil {
-		log.Println(err)
-	}
-
-	log.Println("testGetBook passes")
-
-	return got.ID
-}
-
-func testUpdateBook(bookID uint64) {
-	newBook := book.CreateRequest{
-		Title:         "updated title",
-		PublishedDate: "2020-07-31T15:04:05.123499999Z",
-		ImageURL:      "https://example.com/image.png",
-		Description:   "test description",
+	adminPassword := os.Getenv("ADMIN_PASSWORD")
+	if adminPassword == "" {
+		adminPassword = "changethis"
 	}
 
 	client := &http.Client{}
 
-	bR, err := json.Marshal(&newBook)
-	if err != nil {
-		log.Fatal(err)
+	// 1. Health check
+	resp, err := client.Get(baseURL + "/api/v1/utils/health-check/")
+	mustStatus(resp, err, http.StatusOK, "health-check")
+
+	// 2. OpenAPI 3.1 spec
+	resp, err = client.Get(baseURL + "/api/v1/openapi.json")
+	mustStatus(resp, err, http.StatusOK, "openapi.json")
+
+	// 3. Login with OAuth2 form
+	form := url.Values{}
+	form.Set("username", adminEmail)
+	form.Set("password", adminPassword)
+	req, _ := http.NewRequest(http.MethodPost, baseURL+"/api/v1/login/access-token", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err = client.Do(req)
+	body := mustStatus(resp, err, http.StatusOK, "login")
+
+	var tok struct {
+		AccessToken string `json:"access_token"`
+		TokenType   string `json:"token_type"`
+	}
+	if err := json.Unmarshal(body, &tok); err != nil || tok.AccessToken == "" {
+		log.Fatalf("login did not return access_token: %s", string(body))
 	}
 
-	url := fmt.Sprintf("%s/api/v1/book/%d", url, bookID)
+	// 4. GET /api/v1/users/me
+	req, _ = http.NewRequest(http.MethodGet, baseURL+"/api/v1/users/me", nil)
+	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	resp, err = client.Do(req)
+	mustStatus(resp, err, http.StatusOK, "users/me")
 
-	req, err := http.NewRequest(http.MethodPut, url, bytes.NewBuffer(bR))
-	if err != nil {
-		log.Fatalln(err)
+	// 5. Create + PUT update + delete post
+	postPayload := `{"title":"E2E Smoke Post","content":"{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"Hello E2E\"}]}]}}","status":"draft"}`
+	req, _ = http.NewRequest(http.MethodPost, baseURL+"/api/v1/posts/", bytes.NewBufferString(postPayload))
+	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = client.Do(req)
+	body = mustStatus(resp, err, http.StatusCreated, "create post")
+
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(body, &created); err != nil || created.ID == "" {
+		log.Fatalf("create post missing id: %s", string(body))
 	}
 
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Fatalln(err)
-	}
-	defer resp.Body.Close()
+	req, _ = http.NewRequest(http.MethodPut, baseURL+"/api/v1/posts/"+created.ID, bytes.NewBufferString(`{"status":"published"}`))
+	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = client.Do(req)
+	mustStatus(resp, err, http.StatusOK, "update post via PUT")
 
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		log.Fatalln(err)
-	}
+	req, _ = http.NewRequest(http.MethodDelete, baseURL+"/api/v1/posts/"+created.ID, nil)
+	req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+	resp, err = client.Do(req)
+	mustStatus(resp, err, http.StatusOK, "delete post")
 
-	if resp.StatusCode != http.StatusOK {
-		log.Fatalf("error code fail, want %d, got %d\n", http.StatusOK, resp.StatusCode)
-	}
-
-	got := book.Res{}
-	err = json.Unmarshal(respBody, &got)
-	if err != nil {
-		log.Println(err)
-	}
-
-	if got.ID != bookID && got.Title != newBook.Title && got.Description != newBook.Description && got.ImageURL != newBook.ImageURL {
-		if err != nil {
-			log.Fatalf("returned resource does not match. want %v, got %v", respBody, got)
-		}
-	}
-
-	log.Println("testUpdateBook passes")
+	fmt.Println("backend-go E2E smoke checks passed!")
 }
 
-func testDeleteOneBook(id uint64) {
-	client := &http.Client{}
-
-	req, err := http.NewRequest(
-		http.MethodDelete, fmt.Sprintf("%s/api/v1/book/%d", url, id),
-		nil,
-	)
+func mustStatus(resp *http.Response, err error, want int, label string) []byte {
 	if err != nil {
-		log.Fatalln(err)
-	}
-
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Fatalln(err)
+		log.Fatalf("%s request failed: %v", label, err)
 	}
 	defer resp.Body.Close()
-
-	_, err = io.ReadAll(resp.Body)
-	if err != nil {
-		log.Fatalln(err)
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != want {
+		log.Fatalf("%s expected HTTP %d, got %d: %s", label, want, resp.StatusCode, string(body))
 	}
-
-	if resp.StatusCode != http.StatusOK {
-		log.Fatalf("error code fail, want %d, got %d\n", http.StatusOK, resp.StatusCode)
-	}
-	log.Println("testDeleteOneBook passes")
-}
-
-func waitForAPI(readinessURL string) {
-	log.Println("Connecting to api with exponential backoff... ")
-	for {
-		//nolint:gosec
-		_, err := http.Get(readinessURL)
-		if err == nil {
-			log.Println("api is up")
-			return
-		}
-
-		base, capacity := time.Second, time.Minute
-		for backoff := base; err != nil; backoff <<= 1 {
-			if backoff > capacity {
-				backoff = capacity
-			}
-
-			// A pseudo-random number generator here is fine. No need to be
-			// cryptographically secure. Ignore with the following comment:
-			/* #nosec */
-			jitter := rand.Int63n(int64(backoff * 3))
-			sleep := base + time.Duration(jitter)
-			time.Sleep(sleep)
-			//nolint:gosec
-			_, err := http.Get(readinessURL)
-			if err == nil {
-				log.Println("api is up")
-				return
-			}
-		}
-	}
+	return body
 }

@@ -9,10 +9,10 @@ RUN go mod download
 
 COPY . ./
 
+ARG VERSION=dev
 ENV CGO_ENABLED=0
 
-# Insert version using git tag and latest commit hash
-RUN go build -ldflags="-X main.Version=$(git describe --abbrev=0 --tags)-$(git rev-list -1 HEAD) -s" -o ./server ./cmd/go8/main.go
+RUN go build -buildvcs=false -ldflags="-X main.Version=${VERSION} -s -w" -o ./server ./cmd/go8/main.go
 
 FROM gcr.io/distroless/static-debian13:nonroot
 

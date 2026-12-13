@@ -144,8 +144,8 @@ func (s *Service) Update(ctx context.Context, actor *middleware.AuthUser, id uui
 	}
 	if req.ClearCategory {
 		p.CategoryID = nil
-	} else if req.CategoryID != nil {
-		p.CategoryID = req.CategoryID
+	} else if req.CategoryID.Set {
+		p.CategoryID = req.CategoryID.Value
 	}
 
 	now := time.Now().UTC()

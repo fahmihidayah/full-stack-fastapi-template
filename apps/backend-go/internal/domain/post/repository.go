@@ -36,7 +36,7 @@ const postSelectQuery = `
 SELECT
 	p.id, p.title, p.content, p.excerpt, p.reading_time, p.status,
 	p.category_id, p.author_id, p.created_at, p.updated_at, p.published_at,
-	COALESCE(NULLIF(u.full_name, ''), NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS author_name,
+	COALESCE(NULLIF(u.full_name, ''), u.email) AS author_name,
 	c.name AS category_name,
 	c.slug AS category_slug
 FROM posts p

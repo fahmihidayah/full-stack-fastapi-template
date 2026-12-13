@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -50,19 +51,28 @@ func RegisterHTTPEndPoints(
 	h := NewHandler(service, maxBytesMB)
 
 	router.Route("/api/v1/media", func(r chi.Router) {
-		r.Get("/", h.List)
-		r.Get("/{id}", h.Get)
+		// Public raw file download (for published post embeds; XSS-hardened with nosniff/attachment)
 		r.Get("/{id}/file", h.Download)
 
 		r.Group(func(pr chi.Router) {
 			if authMW != nil {
 				pr.Use(authMW)
 			}
+			pr.Get("/", h.List)
+			pr.Get("/{id}", h.Get)
 			pr.Post("/", h.Upload)
 			pr.Patch("/{id}", h.Update)
 			pr.Post("/{id}/convert-webp", h.ConvertWebP)
 			pr.Delete("/{id}", h.Delete)
 		})
+	})
+	// Non-trailing-slash aliases
+	router.Group(func(pr chi.Router) {
+		if authMW != nil {
+			pr.Use(authMW)
+		}
+		pr.Get("/api/v1/media", h.List)
+		pr.Post("/api/v1/media", h.Upload)
 	})
 
 	return h
@@ -143,7 +153,7 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 		ConvertToWebP: convertPtr,
 	})
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusCreated, pub)
@@ -160,11 +170,16 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} media.MediaListPublic
 // @Router /api/v1/media [get]
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	actor, ok := middleware.AuthUserFromContext(r.Context())
+	if !ok {
+		writeDetail(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
 	skip, limit := parsePagination(r)
 	prefix := r.URL.Query().Get("content_type_prefix")
-	res, err := h.service.List(r.Context(), prefix, skip, limit)
+	res, err := h.service.List(r.Context(), actor, prefix, skip, limit)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, res)
@@ -181,14 +196,19 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 // @Failure 404 {object} map[string]string
 // @Router /api/v1/media/{id} [get]
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
+	actor, ok := middleware.AuthUserFromContext(r.Context())
+	if !ok {
+		writeDetail(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		writeDetail(w, http.StatusBadRequest, "Invalid media ID")
 		return
 	}
-	pub, err := h.service.Get(r.Context(), id)
+	pub, err := h.service.Get(r.Context(), actor, id)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -212,7 +232,7 @@ func (h *Handler) Download(w http.ResponseWriter, r *http.Request) {
 	}
 	m, data, err := h.service.Download(r.Context(), id)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 
@@ -264,7 +284,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.Update(r.Context(), actor, id, req)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -296,7 +316,7 @@ func (h *Handler) ConvertWebP(w http.ResponseWriter, r *http.Request) {
 	}
 	pub, err := h.service.ConvertExistingToWebP(r.Context(), actor, id)
 	if err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, pub)
@@ -327,7 +347,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.Delete(r.Context(), actor, id); err != nil {
-		handleError(w, err)
+		handleError(w, r, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "Media deleted successfully"})
@@ -367,7 +387,7 @@ func writeDetail(w http.ResponseWriter, status int, detail string) {
 	respond.JSON(w, status, map[string]string{"detail": detail})
 }
 
-func handleError(w http.ResponseWriter, err error) {
+func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrEmptyFile), errors.Is(err, ErrInvalidImage), errors.Is(err, ErrNotAnImage), errors.Is(err, ErrAlreadyWebP), errors.Is(err, ErrInvalidFilename):
 		writeDetail(w, http.StatusBadRequest, err.Error())
@@ -376,6 +396,11 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound), errors.Is(err, ErrStorageNotFound):
 		writeDetail(w, http.StatusNotFound, err.Error())
 	default:
+		slog.ErrorContext(r.Context(), "media handler internal error",
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err,
+		)
 		writeDetail(w, http.StatusInternalServerError, "Internal server error")
 	}
 }

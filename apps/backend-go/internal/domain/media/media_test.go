@@ -59,7 +59,6 @@ func TestLocalStorageBackendAndPathTraversal(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []byte("hello"), data)
 
-	// Path traversal must be rejected
 	assert.ErrorIs(t, store.Save(ctx, "../../etc/passwd", []byte("x"), "text/plain"), media.ErrPathTraversal)
 	_, err = store.Read(ctx, "../secret")
 	assert.ErrorIs(t, err, media.ErrPathTraversal)
@@ -170,9 +169,12 @@ func (m *memMediaRepo) GetByID(_ context.Context, id uuid.UUID) (*media.Media, e
 	return &cp, nil
 }
 
-func (m *memMediaRepo) List(_ context.Context, prefix string, skip, limit int) ([]*media.Media, int, error) {
+func (m *memMediaRepo) List(_ context.Context, ownerID *uuid.UUID, prefix string, skip, limit int) ([]*media.Media, int, error) {
 	var out []*media.Media
 	for _, rec := range m.items {
+		if ownerID != nil && rec.OwnerID != *ownerID {
+			continue
+		}
 		if prefix != "" && !strings.HasPrefix(strings.ToLower(rec.ContentType), strings.ToLower(prefix)) {
 			continue
 		}
@@ -188,6 +190,16 @@ func (m *memMediaRepo) List(_ context.Context, prefix string, skip, limit int) (
 		end = total
 	}
 	return out[skip:end], total, nil
+}
+
+func (m *memMediaRepo) ListKeysByOwner(_ context.Context, ownerID uuid.UUID) ([]string, error) {
+	var keys []string
+	for _, rec := range m.items {
+		if rec.OwnerID == ownerID {
+			keys = append(keys, rec.StorageKey)
+		}
+	}
+	return keys, nil
 }
 
 func (m *memMediaRepo) Update(_ context.Context, rec *media.Media) (*media.Media, error) {
@@ -214,10 +226,17 @@ func TestMediaHandlersUploadConvertAndDownloadHardening(t *testing.T) {
 	require.NoError(t, err)
 	svc := media.NewService(repo, store, config.Media{MaxFileSizeMB: 5})
 
-	actor := &middleware.AuthUser{ID: 7, Email: "owner@example.com", IsActive: true}
+	ownerID := uuid.New()
+	otherID := uuid.New()
+	actor := &middleware.AuthUser{ID: ownerID, Email: "owner@example.com", IsActive: true}
+	var currentActor *middleware.AuthUser = actor
 	injectAuth := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			next.ServeHTTP(w, r.WithContext(middleware.WithAuthUser(r.Context(), actor)))
+			if currentActor == nil {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(middleware.WithAuthUser(r.Context(), currentActor)))
 		})
 	}
 
@@ -247,17 +266,30 @@ func TestMediaHandlersUploadConvertAndDownloadHardening(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &uploaded))
 	assert.Equal(t, "image/webp", uploaded.ContentType)
 	assert.Equal(t, "photo.webp", uploaded.Filename)
+	assert.Equal(t, ownerID, uploaded.OwnerID)
 	require.NotNil(t, uploaded.Width)
 	assert.Equal(t, 10, *uploaded.Width)
 
-	// 2. Download WebP -> inline + nosniff
+	// 2. Unauthenticated GET /media/ is rejected (401); non-owner GET /media/{id} is forbidden (403)
+	currentActor = nil
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/media/", nil))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	currentActor = &middleware.AuthUser{ID: otherID, Email: "other@example.com", IsActive: true}
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/media/"+uploaded.ID.String(), nil))
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+
+	currentActor = actor
+	// 3. Download WebP -> inline + nosniff (public)
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/media/"+uploaded.ID.String()+"/file", nil))
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 	assert.Contains(t, rec.Header().Get("Content-Disposition"), "inline;")
 
-	// 3. Upload HTML -> forced attachment on download
+	// 4. Upload HTML -> forced attachment on download
 	htmlPub, err := svc.Upload(context.Background(), actor, media.UploadOptions{
 		Filename:    "evil.html",
 		ContentType: "text/html",
@@ -270,7 +302,7 @@ func TestMediaHandlersUploadConvertAndDownloadHardening(t *testing.T) {
 	assert.Contains(t, rec.Header().Get("Content-Disposition"), "attachment;")
 	assert.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
 
-	// 4. Delete media cleans up storage
+	// 5. Delete media cleans up storage
 	rec = httptest.NewRecorder()
 	r.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/api/v1/media/"+uploaded.ID.String(), nil))
 	assert.Equal(t, http.StatusOK, rec.Code)

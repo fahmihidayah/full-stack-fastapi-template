@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type key string
@@ -15,8 +17,8 @@ const (
 type Action string
 
 type Event struct {
-	ActorID    uint64    `db:"actor_id" json:"actor_id,omitempty"`
-	TableRowID int       `db:"table_row_id" json:"table_row_id,omitempty"`
+	ActorID    uuid.UUID `db:"actor_id" json:"actor_id,omitempty"`
+	TableRowID string    `db:"table_row_id" json:"table_row_id,omitempty"`
 	Table      string    `db:"table_name" json:"table,omitempty"`
 	Action     Action    `db:"action" json:"action,omitempty"`
 	OldValues  string    `db:"old_values" json:"old_values,omitempty"`
@@ -44,12 +46,12 @@ func Audit(next http.Handler) http.Handler {
 	})
 }
 
-func getUserID(r *http.Request) uint64 {
-	userID, ok := r.Context().Value(KeySession).(uint64)
+func getUserID(r *http.Request) uuid.UUID {
+	u, ok := AuthUserFromContext(r.Context())
 	if !ok {
-		return 0
+		return uuid.Nil
 	}
-	return userID
+	return u.ID
 }
 
 func readUserIP(r *http.Request) string {

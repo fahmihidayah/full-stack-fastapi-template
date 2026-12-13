@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "turbo run dev --filter='./apps/*' --concurrency=10",
     "dev:backend": "turbo run dev --filter=backend-fastapi",
+    "dev:backend-go": "cd apps/backend-go && go run ./cmd/go8/main.go",
     "dev:frontend": "turbo run dev --filter=frontend-tanstack",
     "dev:tanstack": "turbo run dev --filter=fullstack-tanstack",
     "dev:sveltekit": "turbo run dev --filter=fullstack-sveltekit",
@@ -19,6 +20,7 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:backend": "turbo run test --filter=backend-fastapi",
+    "test:backend-go": "cd apps/backend-go && go test -short -race ./...",
     "test:frontend": "turbo run test --filter=frontend-tanstack",
     "test:ui": "bun run --filter frontend-tanstack test:ui",
     "prestart": "turbo run prestart",
@@ -26,7 +28,8 @@
     "email:dev": "bun run --filter emails dev",
     "email:export": "bun run --filter emails export",
     "email:export:sveltekit": "bun run --filter emails export:sveltekit",
-    "generate-client": "bash scripts/generate-client.sh"
+    "generate-client": "bash scripts/generate-client.sh",
+    "generate-client:go": "bash scripts/generate-client-go.sh"
   },
   "devDependencies": {
     "turbo": "^2.11.13"

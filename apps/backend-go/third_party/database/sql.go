@@ -9,7 +9,6 @@ import (
 	_ "github.com/lib/pq"
 
 	"codeberg.org/gmhafiz/go8/config"
-	_ "codeberg.org/gmhafiz/go8/ent/gen/runtime"
 	"codeberg.org/gmhafiz/go8/internal/utility/database"
 )
 

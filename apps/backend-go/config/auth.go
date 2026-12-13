@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -14,11 +15,17 @@ type Auth struct {
 	PasswordResetTokenExpire time.Duration `split_words:"true" default:"48h"`
 	RateLimitRequests        int           `split_words:"true" default:"30"`
 	RateLimitWindow          time.Duration `split_words:"true" default:"1m"`
+	TrustedProxies           []string      `split_words:"true"`
 }
 
 func NewAuth() Auth {
 	var auth Auth
 	envconfig.MustProcess("AUTH", &auth)
+	if _, ok := os.LookupEnv("AUTH_SECRET_KEY"); !ok {
+		if v := os.Getenv("SECRET_KEY"); v != "" {
+			auth.SecretKey = v
+		}
+	}
 	return auth
 }
 
