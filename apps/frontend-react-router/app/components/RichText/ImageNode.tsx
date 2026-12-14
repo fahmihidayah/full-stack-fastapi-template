@@ -22,7 +22,7 @@ import {
 import type React from 'react'
 import { useCallback, useEffect, useRef } from 'react'
 import { cn } from '~/lib/utils'
-import type { InsertImagePayload } from './commands'
+import type { ImageAlignment, InsertImagePayload } from './commands'
 import { isSafeUrl, resolveMediaUrl } from './urls'
 
 export type SerializedImageNode = Spread<
@@ -31,21 +31,30 @@ export type SerializedImageNode = Spread<
     altText: string
     width?: number | null
     height?: number | null
+    alignment?: ImageAlignment
   },
   SerializedLexicalNode
 >
+
+const ALIGNMENT_CLASSES: Record<ImageAlignment, string> = {
+  left: 'mr-auto',
+  center: 'mx-auto',
+  right: 'ml-auto',
+}
 
 function ImageComponent({
   src,
   altText,
   width,
   height,
+  alignment,
   nodeKey,
 }: {
   src: string
   altText: string
   width?: number | null
   height?: number | null
+  alignment: ImageAlignment
   nodeKey: NodeKey
 }) {
   const [editor] = useLexicalComposerContext()
@@ -101,7 +110,8 @@ function ImageComponent({
       height={height ?? undefined}
       draggable={false}
       className={cn(
-        'max-w-full h-auto rounded-md mx-auto block',
+        'w-auto h-auto max-w-full max-h-[480px] rounded-md block',
+        ALIGNMENT_CLASSES[alignment],
         isEditable && 'cursor-pointer',
         isEditable && isSelected && 'ring-2 ring-primary ring-offset-2',
       )}
@@ -132,13 +142,21 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
   __altText: string
   __width: number | null
   __height: number | null
+  __alignment: ImageAlignment
 
   static getType(): string {
     return 'image'
   }
 
   static clone(node: ImageNode): ImageNode {
-    return new ImageNode(node.__src, node.__altText, node.__width, node.__height, node.__key)
+    return new ImageNode(
+      node.__src,
+      node.__altText,
+      node.__width,
+      node.__height,
+      node.__alignment,
+      node.__key,
+    )
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
@@ -147,6 +165,7 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
       altText: serializedNode.altText,
       width: serializedNode.width ?? null,
       height: serializedNode.height ?? null,
+      alignment: serializedNode.alignment ?? 'left',
     })
   }
 
@@ -164,6 +183,7 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
     altText: string,
     width?: number | null,
     height?: number | null,
+    alignment: ImageAlignment = 'left',
     key?: NodeKey,
   ) {
     super(key)
@@ -171,6 +191,16 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
     this.__altText = altText
     this.__width = width ?? null
     this.__height = height ?? null
+    this.__alignment = alignment
+  }
+
+  getAlignment(): ImageAlignment {
+    return this.getLatest().__alignment
+  }
+
+  setAlignment(alignment: ImageAlignment): void {
+    const writable = this.getWritable()
+    writable.__alignment = alignment
   }
 
   exportJSON(): SerializedImageNode {
@@ -181,6 +211,7 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
       altText: this.__altText,
       width: this.__width,
       height: this.__height,
+      alignment: this.__alignment,
     }
   }
 
@@ -188,6 +219,7 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
     const element = document.createElement('img')
     element.setAttribute('src', this.__src)
     element.setAttribute('alt', this.__altText)
+    element.setAttribute('data-alignment', this.__alignment)
     if (this.__width) {
       element.setAttribute('width', String(this.__width))
     }
@@ -218,6 +250,7 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
         altText={this.__altText}
         width={this.__width}
         height={this.__height}
+        alignment={this.__alignment}
         nodeKey={this.getKey()}
       />
     )
@@ -225,7 +258,13 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
 }
 
 export function $createImageNode(payload: InsertImagePayload): ImageNode {
-  return new ImageNode(payload.src, payload.altText, payload.width, payload.height)
+  return new ImageNode(
+    payload.src,
+    payload.altText,
+    payload.width,
+    payload.height,
+    payload.alignment ?? 'left',
+  )
 }
 
 export function $isImageNode(node: LexicalNode | null | undefined): node is ImageNode {

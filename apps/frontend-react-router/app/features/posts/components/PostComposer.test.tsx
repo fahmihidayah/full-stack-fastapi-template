@@ -184,6 +184,19 @@ describe('PostComposer', () => {
         expect(img).toBeTruthy()
         expect(img?.getAttribute('src')).toBe('http://localhost:8000/api/v1/media/media-1/file')
         expect(img?.getAttribute('alt')).toBe('sample')
+        expect(img?.className).toContain('mr-auto')
+      })
+
+      const img = container.querySelector('img') as HTMLImageElement
+      fireEvent.click(img)
+      fireEvent.click(screen.getByRole('button', { name: 'Align center' }))
+      await waitFor(() => {
+        expect(container.querySelector('img')?.className).toContain('mx-auto')
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Align right' }))
+      await waitFor(() => {
+        expect(container.querySelector('img')?.className).toContain('ml-auto')
       })
     } finally {
       fetchSpy.mockRestore()

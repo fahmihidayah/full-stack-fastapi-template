@@ -7,6 +7,7 @@ import {
   $createParagraphNode,
   $getSelection,
   $isElementNode,
+  $isNodeSelection,
   $isRangeSelection,
   $isRootOrShadowRoot,
   CAN_REDO_COMMAND,
@@ -18,6 +19,7 @@ import {
 } from 'lexical'
 import { useCallback, useEffect, useState } from 'react'
 import type { BlockType } from './commands'
+import { $isImageNode } from './ImageNode'
 
 export interface SelectionState {
   blockType: BlockType
@@ -64,6 +66,22 @@ export function useSelectionState(editor: LexicalEditor): SelectionState {
 
   const syncSelection = useCallback(() => {
     const selection = $getSelection()
+    if ($isNodeSelection(selection)) {
+      const imageNode = selection.getNodes().find($isImageNode)
+      if (imageNode) {
+        const align = imageNode.getAlignment()
+        setState((prev) => ({
+          ...prev,
+          align,
+          isBold: false,
+          isItalic: false,
+          isUnderline: false,
+          isCode: false,
+          isLink: false,
+        }))
+      }
+      return
+    }
     if (!$isRangeSelection(selection)) {
       return
     }

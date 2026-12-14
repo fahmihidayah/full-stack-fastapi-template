@@ -1,10 +1,13 @@
 import { createCommand, type LexicalCommand } from 'lexical'
 
+export type ImageAlignment = 'left' | 'center' | 'right'
+
 export interface InsertImagePayload {
   src: string
   altText: string
   width?: number | null
   height?: number | null
+  alignment?: ImageAlignment
 }
 
 export const INSERT_IMAGE_COMMAND: LexicalCommand<InsertImagePayload> =
