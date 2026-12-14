@@ -11,6 +11,7 @@
     "dev:backend": "turbo run dev --filter=backend-fastapi",
     "dev:backend-go": "cd apps/backend-go && go run ./cmd/go8/main.go",
     "dev:frontend": "turbo run dev --filter=frontend-tanstack",
+    "dev:frontend-react-router": "turbo run dev --filter=frontend-react-router",
     "dev:tanstack": "turbo run dev --filter=fullstack-tanstack",
     "dev:sveltekit": "turbo run dev --filter=fullstack-sveltekit",
     "dev:react-router": "turbo run dev --filter=starter-app",
