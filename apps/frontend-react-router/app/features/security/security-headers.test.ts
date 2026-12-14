@@ -19,6 +19,8 @@ describe('security headers', () => {
     expect(headers.has('Strict-Transport-Security')).toBe(false)
     expect(headers.get('Content-Security-Policy')).toContain("'unsafe-eval'")
     expect(headers.get('Content-Security-Policy')).toContain('ws:')
+    expect(headers.get('Content-Security-Policy')).toContain('img-src')
+    expect(headers.get('Content-Security-Policy')).toContain('http:')
   })
 
   it('overwrites weaker values on an existing response header collection', () => {

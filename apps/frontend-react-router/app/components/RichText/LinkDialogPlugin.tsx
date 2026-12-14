@@ -1,6 +1,6 @@
-import { $isLinkNode, $toggleLink } from "@lexical/link"
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { $findMatchingParent, mergeRegister } from "@lexical/utils"
+import { $isLinkNode, $toggleLink } from '@lexical/link'
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
+import { $findMatchingParent, mergeRegister } from '@lexical/utils'
 import {
   $getSelection,
   $isRangeSelection,
@@ -9,9 +9,9 @@ import {
   COMMAND_PRIORITY_LOW,
   KEY_MODIFIER_COMMAND,
   type RangeSelection,
-} from "lexical"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { Button } from "~/components/ui/button"
+} from 'lexical'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '~/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -19,17 +19,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "~/components/ui/dialog"
-import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
-import * as m from "~/paraglide/messages.js"
-import { OPEN_LINK_DIALOG_COMMAND } from "./commands"
-import { normalizeLinkUrl } from "./urls"
+} from '~/components/ui/dialog'
+import { Input } from '~/components/ui/input'
+import { Label } from '~/components/ui/label'
+import * as m from '~/paraglide/messages.js'
+import { OPEN_LINK_DIALOG_COMMAND } from './commands'
+import { normalizeLinkUrl } from './urls'
 
 export function LinkDialogPlugin() {
   const [editor] = useLexicalComposerContext()
   const [open, setOpen] = useState(false)
-  const [urlInput, setUrlInput] = useState("")
+  const [urlInput, setUrlInput] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isExistingLink, setIsExistingLink] = useState(false)
   const savedSelectionRef = useRef<RangeSelection | null>(null)
@@ -49,7 +49,7 @@ export function LinkDialogPlugin() {
         setUrlInput(linkNode.getURL())
         setIsExistingLink(true)
       } else {
-        setUrlInput("")
+        setUrlInput('')
         setIsExistingLink(false)
       }
       setError(null)
@@ -70,10 +70,7 @@ export function LinkDialogPlugin() {
       editor.registerCommand(
         KEY_MODIFIER_COMMAND,
         (event: KeyboardEvent) => {
-          if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === "k"
-          ) {
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
             event.preventDefault()
             openDialog()
             return true
@@ -97,8 +94,8 @@ export function LinkDialogPlugin() {
         $setSelection(savedSelectionRef.current)
       }
       $toggleLink(normalized, {
-        target: "_blank",
-        rel: "noopener noreferrer",
+        target: '_blank',
+        rel: 'noopener noreferrer',
       })
     })
     setOpen(false)
@@ -142,22 +139,14 @@ export function LinkDialogPlugin() {
           </div>
           <DialogFooter className="gap-2 sm:justify-between">
             {isExistingLink ? (
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleRemove}
-              >
+              <Button type="button" variant="destructive" onClick={handleRemove}>
                 {m.editor_link_remove()}
               </Button>
             ) : (
               <div />
             )}
             <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 {m.common_cancel()}
               </Button>
               <Button type="submit">{m.editor_link_apply()}</Button>

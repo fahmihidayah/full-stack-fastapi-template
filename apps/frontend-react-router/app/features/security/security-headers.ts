@@ -1,6 +1,16 @@
 import type { MiddlewareFunction } from 'react-router'
 import { env } from '~/env'
 
+function getMediaOrigin(): string | null {
+  const raw = env.API_PUBLIC_URL || env.API_URL
+  if (!raw) return null
+  try {
+    return new URL(raw).origin
+  } catch {
+    return null
+  }
+}
+
 const BASE_CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -18,11 +28,19 @@ const BASE_CONTENT_SECURITY_POLICY = [
 
 export function getSecurityHeaders(isProduction = process.env.NODE_ENV === 'production'): Headers {
   const csp = [...BASE_CONTENT_SECURITY_POLICY]
+  const imgIndex = csp.findIndex((directive) => directive.startsWith('img-src'))
+  const mediaOrigin = getMediaOrigin()
+  if (imgIndex !== -1 && mediaOrigin) {
+    csp[imgIndex] = `${csp[imgIndex]} ${mediaOrigin}`
+  }
   if (!isProduction) {
     const scriptIndex = csp.findIndex((directive) => directive.startsWith('script-src'))
     csp[scriptIndex] = `${csp[scriptIndex]} 'unsafe-eval'`
     const connectIndex = csp.findIndex((directive) => directive.startsWith('connect-src'))
     csp[connectIndex] = `${csp[connectIndex]} ws: wss:`
+    if (imgIndex !== -1) {
+      csp[imgIndex] = `${csp[imgIndex]} http:`
+    }
   } else {
     csp.push('upgrade-insecure-requests')
   }

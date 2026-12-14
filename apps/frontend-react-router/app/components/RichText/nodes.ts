@@ -1,16 +1,9 @@
-import { CodeNode } from "@lexical/code"
-import { AutoLinkNode, LinkNode } from "@lexical/link"
-import { HeadingNode, QuoteNode } from "@lexical/rich-text"
-import { ImageNode } from "./ImageNode"
+import { CodeNode } from '@lexical/code'
+import { AutoLinkNode, LinkNode } from '@lexical/link'
+import { HeadingNode, QuoteNode } from '@lexical/rich-text'
+import { ImageNode } from './ImageNode'
 
-export const RICH_TEXT_NODES = [
-  HeadingNode,
-  QuoteNode,
-  CodeNode,
-  LinkNode,
-  AutoLinkNode,
-  ImageNode,
-]
+export const RICH_TEXT_NODES = [HeadingNode, QuoteNode, CodeNode, LinkNode, AutoLinkNode, ImageNode]
 
 export const EMPTY_RICH_TEXT = JSON.stringify({
   root: {
@@ -18,16 +11,16 @@ export const EMPTY_RICH_TEXT = JSON.stringify({
       {
         children: [],
         direction: null,
-        format: "",
+        format: '',
         indent: 0,
-        type: "paragraph",
+        type: 'paragraph',
         version: 1,
       },
     ],
     direction: null,
-    format: "",
+    format: '',
     indent: 0,
-    type: "root",
+    type: 'root',
     version: 1,
   },
 })

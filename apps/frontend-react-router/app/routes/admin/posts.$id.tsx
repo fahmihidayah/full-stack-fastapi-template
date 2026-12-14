@@ -1,17 +1,24 @@
-import { useActionData, useLoaderData } from 'react-router'
+import { useLoaderData } from 'react-router'
 import { updatePostAction } from '~/features/posts/actions/update-post-action'
-import { EditPostForm } from '~/features/posts/components/admin/form/edit-post-form'
+import { PostComposer } from '~/features/posts/components/PostComposer'
 import { getPostByIdLoader } from '~/features/posts/loaders/get-post-by-id-loader'
 import { getPostCategoriesLoader } from '~/features/posts/loaders/get-post-categories-loader'
+import { userContext } from '~/features/users/contexts'
+import * as m from '~/paraglide/messages.js'
 import type { Route } from './+types/posts.$id'
 
-export async function loader({ request, params }: Route.LoaderArgs) {
+export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const authSession = context.get(userContext)
   const [post, categories] = await Promise.all([
     getPostByIdLoader(request, params.id),
     getPostCategoriesLoader(request),
   ])
   if (!post) throw new Response('Post not found', { status: 404 })
-  return { post, categories }
+  return {
+    post,
+    categories,
+    isSuperuser: Boolean(authSession.user?.is_superuser),
+  }
 }
 
 export function action({ request, params }: Route.ActionArgs) {
@@ -19,16 +26,14 @@ export function action({ request, params }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: 'Edit Post - Dashboard' }]
+  return [{ title: m.posts_edit_page_title() }]
 }
 
 export default function EditPostPage() {
-  const { post, categories } = useLoaderData<typeof loader>()
-  const actionData = useActionData<typeof action>()
+  const { post, categories, isSuperuser } = useLoaderData<typeof loader>()
   return (
-    <div className="w-full space-y-5 p-6">
-      <h1 className="text-2xl font-semibold">Edit post</h1>
-      <EditPostForm post={post} categories={categories} errors={actionData?.errors} />
+    <div className="w-full p-6">
+      <PostComposer key={post.id} post={post} categories={categories} isSuperuser={isSuperuser} />
     </div>
   )
 }

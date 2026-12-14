@@ -18,6 +18,7 @@ import {
   GoogleTagManagerPageViews,
 } from '~/components/analytics/google-tag-manager'
 import { ErrorStatusPage, getErrorStatus } from '~/components/error-status-page'
+import { setMediaBaseUrl } from '~/components/RichText/urls'
 import { Toaster } from '~/components/ui/sonner'
 import { env } from '~/env'
 import { ConsentBanner } from '~/features/privacy/components'
@@ -25,6 +26,7 @@ import {
   applySecurityHeaders,
   securityHeadersMiddleware,
 } from '~/features/security/security-headers'
+import { getPublicApiBaseUrl } from '~/lib/api-client.server'
 import { getLocale } from '~/paraglide/runtime.js'
 import { paraglideMiddleware } from './paraglide/server.js'
 
@@ -37,6 +39,7 @@ export function loader() {
   return {
     gtmContainerId: env.GTM_CONTAINER_ID,
     consentBannerEnabled: env.CONSENT_BANNER_ENABLED,
+    mediaBaseUrl: getPublicApiBaseUrl(),
   }
 }
 
@@ -62,6 +65,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>('root')
   const gtmContainerId = data?.gtmContainerId
   const consentBannerEnabled = data?.consentBannerEnabled ?? true
+  setMediaBaseUrl(data?.mediaBaseUrl)
 
   return (
     <html lang={getLocale()}>

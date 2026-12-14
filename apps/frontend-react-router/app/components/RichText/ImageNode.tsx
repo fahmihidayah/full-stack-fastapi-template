@@ -1,6 +1,6 @@
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext"
-import { useLexicalNodeSelection } from "@lexical/react/useLexicalNodeSelection"
-import { mergeRegister } from "@lexical/utils"
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
+import { useLexicalNodeSelection } from '@lexical/react/useLexicalNodeSelection'
+import { mergeRegister } from '@lexical/utils'
 import {
   $getNodeByKey,
   $getSelection,
@@ -18,12 +18,12 @@ import {
   type NodeKey,
   type SerializedLexicalNode,
   type Spread,
-} from "lexical"
-import type React from "react"
-import { useCallback, useEffect, useRef } from "react"
-import { cn } from "~/lib/utils"
-import type { InsertImagePayload } from "./commands"
-import { isSafeUrl, resolveMediaUrl } from "./urls"
+} from 'lexical'
+import type React from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import { cn } from '~/lib/utils'
+import type { InsertImagePayload } from './commands'
+import { isSafeUrl, resolveMediaUrl } from './urls'
 
 export type SerializedImageNode = Spread<
   {
@@ -49,8 +49,7 @@ function ImageComponent({
   nodeKey: NodeKey
 }) {
   const [editor] = useLexicalComposerContext()
-  const [isSelected, setSelected, clearSelection] =
-    useLexicalNodeSelection(nodeKey)
+  const [isSelected, setSelected, clearSelection] = useLexicalNodeSelection(nodeKey)
   const imageRef = useRef<HTMLImageElement | null>(null)
   const isEditable = editor.isEditable()
 
@@ -88,16 +87,8 @@ function ImageComponent({
         },
         COMMAND_PRIORITY_LOW,
       ),
-      editor.registerCommand(
-        KEY_DELETE_COMMAND,
-        onDelete,
-        COMMAND_PRIORITY_LOW,
-      ),
-      editor.registerCommand(
-        KEY_BACKSPACE_COMMAND,
-        onDelete,
-        COMMAND_PRIORITY_LOW,
-      ),
+      editor.registerCommand(KEY_DELETE_COMMAND, onDelete, COMMAND_PRIORITY_LOW),
+      editor.registerCommand(KEY_BACKSPACE_COMMAND, onDelete, COMMAND_PRIORITY_LOW),
     )
   }, [clearSelection, editor, isEditable, isSelected, onDelete, setSelected])
 
@@ -110,9 +101,9 @@ function ImageComponent({
       height={height ?? undefined}
       draggable={false}
       className={cn(
-        "max-w-full h-auto rounded-md mx-auto block",
-        isEditable && "cursor-pointer",
-        isEditable && isSelected && "ring-2 ring-primary ring-offset-2",
+        'max-w-full h-auto rounded-md mx-auto block',
+        isEditable && 'cursor-pointer',
+        isEditable && isSelected && 'ring-2 ring-primary ring-offset-2',
       )}
     />
   )
@@ -122,13 +113,13 @@ function convertImageElement(domNode: HTMLElement): DOMConversionOutput | null {
   if (!(domNode instanceof HTMLImageElement)) {
     return null
   }
-  const src = domNode.getAttribute("src") ?? ""
-  if (!src || src.startsWith("data:") || !isSafeUrl(src)) {
+  const src = domNode.getAttribute('src') ?? ''
+  if (!src || src.startsWith('data:') || !isSafeUrl(src)) {
     return null
   }
-  const altText = domNode.getAttribute("alt") ?? ""
-  const widthAttr = domNode.getAttribute("width")
-  const heightAttr = domNode.getAttribute("height")
+  const altText = domNode.getAttribute('alt') ?? ''
+  const widthAttr = domNode.getAttribute('width')
+  const heightAttr = domNode.getAttribute('height')
   const width = widthAttr ? Number.parseInt(widthAttr, 10) || null : null
   const height = heightAttr ? Number.parseInt(heightAttr, 10) || null : null
   return {
@@ -143,17 +134,11 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
   __height: number | null
 
   static getType(): string {
-    return "image"
+    return 'image'
   }
 
   static clone(node: ImageNode): ImageNode {
-    return new ImageNode(
-      node.__src,
-      node.__altText,
-      node.__width,
-      node.__height,
-      node.__key,
-    )
+    return new ImageNode(node.__src, node.__altText, node.__width, node.__height, node.__key)
   }
 
   static importJSON(serializedNode: SerializedImageNode): ImageNode {
@@ -190,7 +175,7 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
 
   exportJSON(): SerializedImageNode {
     return {
-      type: "image",
+      type: 'image',
       version: 1,
       src: this.__src,
       altText: this.__altText,
@@ -200,21 +185,21 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
   }
 
   exportDOM(): DOMExportOutput {
-    const element = document.createElement("img")
-    element.setAttribute("src", this.__src)
-    element.setAttribute("alt", this.__altText)
+    const element = document.createElement('img')
+    element.setAttribute('src', this.__src)
+    element.setAttribute('alt', this.__altText)
     if (this.__width) {
-      element.setAttribute("width", String(this.__width))
+      element.setAttribute('width', String(this.__width))
     }
     if (this.__height) {
-      element.setAttribute("height", String(this.__height))
+      element.setAttribute('height', String(this.__height))
     }
     return { element }
   }
 
   createDOM(_config: EditorConfig): HTMLElement {
-    const div = document.createElement("div")
-    div.className = "pc-image"
+    const div = document.createElement('div')
+    div.className = 'pc-image'
     return div
   }
 
@@ -240,16 +225,9 @@ export class ImageNode extends DecoratorNode<React.JSX.Element> {
 }
 
 export function $createImageNode(payload: InsertImagePayload): ImageNode {
-  return new ImageNode(
-    payload.src,
-    payload.altText,
-    payload.width,
-    payload.height,
-  )
+  return new ImageNode(payload.src, payload.altText, payload.width, payload.height)
 }
 
-export function $isImageNode(
-  node: LexicalNode | null | undefined,
-): node is ImageNode {
+export function $isImageNode(node: LexicalNode | null | undefined): node is ImageNode {
   return node instanceof ImageNode
 }

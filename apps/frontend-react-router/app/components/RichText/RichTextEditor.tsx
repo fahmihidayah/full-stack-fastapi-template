@@ -6,27 +6,27 @@ import {
   INLINE_CODE,
   ITALIC_STAR,
   LINK,
-} from "@lexical/markdown"
-import { ClickableLinkPlugin } from "@lexical/react/LexicalClickableLinkPlugin"
-import { LexicalComposer } from "@lexical/react/LexicalComposer"
-import { ContentEditable } from "@lexical/react/LexicalContentEditable"
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin"
-import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin"
-import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin"
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin"
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
-import { $dfs } from "@lexical/utils"
-import { $getRoot, type EditorState } from "lexical"
-import { cn } from "~/lib/utils"
-import { FloatingToolbarPlugin } from "./FloatingToolbarPlugin"
-import { $isImageNode } from "./ImageNode"
-import { ImagesPlugin } from "./ImagesPlugin"
-import { LinkDialogPlugin } from "./LinkDialogPlugin"
-import { RICH_TEXT_NODES } from "./nodes"
-import { type ImageUploadHandler, ToolbarPlugin } from "./ToolbarPlugin"
-import { editorTheme } from "./theme"
-import { isSafeUrl } from "./urls"
+} from '@lexical/markdown'
+import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin'
+import { LexicalComposer } from '@lexical/react/LexicalComposer'
+import { ContentEditable } from '@lexical/react/LexicalContentEditable'
+import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
+import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin'
+import { LinkPlugin } from '@lexical/react/LexicalLinkPlugin'
+import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin'
+import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin'
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
+import { $dfs } from '@lexical/utils'
+import { $getRoot, type EditorState } from 'lexical'
+import { cn } from '~/lib/utils'
+import { FloatingToolbarPlugin } from './FloatingToolbarPlugin'
+import { $isImageNode } from './ImageNode'
+import { ImagesPlugin } from './ImagesPlugin'
+import { LinkDialogPlugin } from './LinkDialogPlugin'
+import { RICH_TEXT_NODES } from './nodes'
+import { type ImageUploadHandler, ToolbarPlugin } from './ToolbarPlugin'
+import { editorTheme } from './theme'
+import { isSafeUrl } from './urls'
 
 const MARKDOWN_TRANSFORMERS = [
   HEADING,
@@ -73,9 +73,9 @@ export function RichTextEditor({
   onImageUpload,
   placeholder,
   ariaLabel,
-  namespace = "rich-text-editor",
+  namespace = 'rich-text-editor',
   className,
-  testId = "rich-text-editor",
+  testId = 'rich-text-editor',
 }: RichTextEditorProps) {
   const initialConfig = {
     namespace,
@@ -102,10 +102,7 @@ export function RichTextEditor({
             <ContentEditable
               data-testid={testId}
               aria-label={ariaLabel ?? placeholder}
-              className={cn(
-                "rich-text-content min-h-[360px] outline-none",
-                className,
-              )}
+              className={cn('rich-text-content min-h-[360px] outline-none', className)}
             />
           }
           placeholder={

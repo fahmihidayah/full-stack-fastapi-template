@@ -25,14 +25,15 @@ test.describe('Admin Posts Management', () => {
     await page.getByRole('link', { name: /add post/i }).click()
     await page.waitForURL(/\/admin\/posts\/new/)
 
-    // Fill post form & Lexical editor
-    await page.fill('input[name="title"]', postTitle)
-    await page.locator('select[name="categoryId"]').selectOption({ label: categoryTitle })
-    const editor = page.locator('[contenteditable="true"]').first()
+    // Fill post composer & Lexical editor
+    await page.getByLabel('Title').fill(postTitle)
+    await page.locator('#post-category').click()
+    await page.getByRole('option', { name: categoryTitle }).click()
+    const editor = page.getByTestId('post-editor')
     await editor.click()
     await page.keyboard.type('This is an E2E test post body.')
 
-    await page.getByRole('button', { name: /save post/i }).click()
+    await page.getByRole('button', { name: /^Publish$/i }).click()
     await page.waitForURL(/\/admin\/posts(\?.*)?$/, { timeout: 10000 })
 
     // Search for the created post
@@ -46,10 +47,10 @@ test.describe('Admin Posts Management', () => {
     await page.getByRole('menuitem', { name: 'Edit' }).click()
     await page.waitForURL(/\/admin\/posts\/[^/]+$/, { timeout: 10000 })
 
-    const titleInput = page.locator('input[name="title"]')
+    const titleInput = page.getByLabel('Title')
     await titleInput.clear()
     await titleInput.fill(updatedPostTitle)
-    await page.getByRole('button', { name: /save post/i }).click()
+    await page.getByRole('button', { name: /^Update$/i }).click()
     await page.waitForURL(/\/admin\/posts(\?.*)?$/, { timeout: 10000 })
     await expect(page.locator('tbody')).toContainText(updatedPostTitle, { timeout: 10000 })
 

@@ -1,12 +1,8 @@
-import { $createCodeNode, $isCodeNode } from "@lexical/code"
-import { $isLinkNode } from "@lexical/link"
-import {
-  $createHeadingNode,
-  $isHeadingNode,
-  type HeadingTagType,
-} from "@lexical/rich-text"
-import { $setBlocksType } from "@lexical/selection"
-import { $findMatchingParent, mergeRegister } from "@lexical/utils"
+import { $createCodeNode, $isCodeNode } from '@lexical/code'
+import { $isLinkNode } from '@lexical/link'
+import { $createHeadingNode, $isHeadingNode, type HeadingTagType } from '@lexical/rich-text'
+import { $setBlocksType } from '@lexical/selection'
+import { $findMatchingParent, mergeRegister } from '@lexical/utils'
 import {
   $createParagraphNode,
   $getSelection,
@@ -19,9 +15,9 @@ import {
   type ElementFormatType,
   type LexicalEditor,
   SELECTION_CHANGE_COMMAND,
-} from "lexical"
-import { useCallback, useEffect, useState } from "react"
-import type { BlockType } from "./commands"
+} from 'lexical'
+import { useCallback, useEffect, useState } from 'react'
+import type { BlockType } from './commands'
 
 export interface SelectionState {
   blockType: BlockType
@@ -36,8 +32,8 @@ export interface SelectionState {
 }
 
 const INITIAL_STATE: SelectionState = {
-  blockType: "paragraph",
-  align: "left",
+  blockType: 'paragraph',
+  align: 'left',
   isBold: false,
   isItalic: false,
   isUnderline: false,
@@ -53,14 +49,12 @@ export function setBlockType(editor: LexicalEditor, type: BlockType): void {
     if (!$isRangeSelection(selection)) {
       return
     }
-    if (type === "paragraph") {
+    if (type === 'paragraph') {
       $setBlocksType(selection, () => $createParagraphNode())
-    } else if (type === "code") {
+    } else if (type === 'code') {
       $setBlocksType(selection, () => $createCodeNode())
     } else {
-      $setBlocksType(selection, () =>
-        $createHeadingNode(type as HeadingTagType),
-      )
+      $setBlocksType(selection, () => $createHeadingNode(type as HeadingTagType))
     }
   })
 }
@@ -76,23 +70,23 @@ export function useSelectionState(editor: LexicalEditor): SelectionState {
 
     const anchorNode = selection.anchor.getNode()
     const topElement =
-      anchorNode.getKey() === "root"
+      anchorNode.getKey() === 'root'
         ? anchorNode
         : ($findMatchingParent(anchorNode, (n) => {
             const parent = n.getParent()
             return parent !== null && $isRootOrShadowRoot(parent)
           }) ?? anchorNode.getTopLevelElementOrThrow())
 
-    let blockType: BlockType = "paragraph"
+    let blockType: BlockType = 'paragraph'
     if ($isHeadingNode(topElement)) {
       blockType = topElement.getTag() as BlockType
     } else if ($isCodeNode(topElement)) {
-      blockType = "code"
+      blockType = 'code'
     }
 
     const align: ElementFormatType = $isElementNode(topElement)
-      ? topElement.getFormatType() || "left"
-      : "left"
+      ? topElement.getFormatType() || 'left'
+      : 'left'
 
     const parent = anchorNode.getParent()
     const isLink =
@@ -104,10 +98,10 @@ export function useSelectionState(editor: LexicalEditor): SelectionState {
       ...prev,
       blockType,
       align,
-      isBold: selection.hasFormat("bold"),
-      isItalic: selection.hasFormat("italic"),
-      isUnderline: selection.hasFormat("underline"),
-      isCode: selection.hasFormat("code"),
+      isBold: selection.hasFormat('bold'),
+      isItalic: selection.hasFormat('italic'),
+      isUnderline: selection.hasFormat('underline'),
+      isCode: selection.hasFormat('code'),
       isLink,
     }))
   }, [])

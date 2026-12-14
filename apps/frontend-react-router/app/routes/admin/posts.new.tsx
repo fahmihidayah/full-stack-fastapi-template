@@ -1,11 +1,18 @@
-import { useActionData, useLoaderData } from 'react-router'
+import { useLoaderData } from 'react-router'
 import { createPostAction } from '~/features/posts/actions/create-post-action'
-import { NewPostForm } from '~/features/posts/components/admin/form/new-post-form'
+import { PostComposer } from '~/features/posts/components/PostComposer'
 import { getPostCategoriesLoader } from '~/features/posts/loaders/get-post-categories-loader'
+import { userContext } from '~/features/users/contexts'
+import * as m from '~/paraglide/messages.js'
 import type { Route } from './+types/posts.new'
 
-export function loader({ request }: Route.LoaderArgs) {
-  return getPostCategoriesLoader(request)
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const authSession = context.get(userContext)
+  const categories = await getPostCategoriesLoader(request)
+  return {
+    categories,
+    isSuperuser: Boolean(authSession.user?.is_superuser),
+  }
 }
 
 export function action({ request }: Route.ActionArgs) {
@@ -13,16 +20,14 @@ export function action({ request }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: 'Add Post - Dashboard' }]
+  return [{ title: m.posts_new_page_title() }]
 }
 
 export default function NewPostPage() {
-  const categories = useLoaderData<typeof loader>()
-  const actionData = useActionData<typeof action>()
+  const { categories, isSuperuser } = useLoaderData<typeof loader>()
   return (
-    <div className="w-full space-y-5 p-6">
-      <h1 className="text-2xl font-semibold">Add post</h1>
-      <NewPostForm categories={categories} errors={actionData?.errors} />
+    <div className="w-full p-6">
+      <PostComposer categories={categories} isSuperuser={isSuperuser} />
     </div>
   )
 }

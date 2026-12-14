@@ -1,10 +1,10 @@
-import { LexicalComposer } from "@lexical/react/LexicalComposer"
-import { ContentEditable } from "@lexical/react/LexicalContentEditable"
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary"
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin"
-import { cn } from "~/lib/utils"
-import { RICH_TEXT_NODES } from "./nodes"
-import { editorTheme } from "./theme"
+import { LexicalComposer } from '@lexical/react/LexicalComposer'
+import { ContentEditable } from '@lexical/react/LexicalContentEditable'
+import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
+import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
+import { cn } from '~/lib/utils'
+import { RICH_TEXT_NODES } from './nodes'
+import { editorTheme } from './theme'
 
 export interface RichTextViewerProps {
   content: string
@@ -15,9 +15,9 @@ export interface RichTextViewerProps {
 
 export function RichTextViewer({
   content,
-  namespace = "rich-text-viewer",
+  namespace = 'rich-text-viewer',
   className,
-  testId = "rich-text-content",
+  testId = 'rich-text-content',
 }: RichTextViewerProps) {
   const initialConfig = {
     namespace,
@@ -36,7 +36,7 @@ export function RichTextViewer({
         contentEditable={
           <ContentEditable
             data-testid={testId}
-            className={cn("rich-text-content outline-none", className)}
+            className={cn('rich-text-content outline-none', className)}
           />
         }
         placeholder={null}
