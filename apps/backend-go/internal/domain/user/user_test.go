@@ -60,7 +60,18 @@ func (m *memUserRepo) GetAuthUserByID(ctx context.Context, id uuid.UUID) (*middl
 	if u.FullName != nil {
 		fn = *u.FullName
 	}
-	return &middleware.AuthUser{ID: u.ID, Email: u.Email, FullName: fn, IsActive: u.IsActive, IsSuperuser: u.IsSuperuser}, nil
+	scopes := make([]string, len(u.Scopes))
+	copy(scopes, u.Scopes)
+	return &middleware.AuthUser{
+		ID:                  u.ID,
+		Email:               u.Email,
+		FullName:            fn,
+		IsActive:            u.IsActive,
+		IsSuperuser:         u.IsSuperuser,
+		EmailVerified:       u.EmailVerifiedAt != nil,
+		Scopes:              scopes,
+		LastAuthenticatedAt: u.LastAuthenticatedAt,
+	}, nil
 }
 
 func (m *memUserRepo) List(_ context.Context, skip, limit int) ([]*user.User, int, error) {
@@ -117,6 +128,27 @@ func (m *memUserRepo) UpdatePasswordHash(_ context.Context, id uuid.UUID, hash s
 		return user.ErrNotFound
 	}
 	u.HashedPassword = hash
+	return nil
+}
+
+func (m *memUserRepo) MarkEmailVerified(_ context.Context, id uuid.UUID, verifiedAt time.Time) error {
+	u, ok := m.users[id]
+	if !ok {
+		return user.ErrNotFound
+	}
+	t := verifiedAt
+	u.EmailVerifiedAt = &t
+	u.IsActive = true
+	return nil
+}
+
+func (m *memUserRepo) UpdateLastAuthenticatedAt(_ context.Context, id uuid.UUID, at time.Time) error {
+	u, ok := m.users[id]
+	if !ok {
+		return user.ErrNotFound
+	}
+	t := at
+	u.LastAuthenticatedAt = &t
 	return nil
 }
 

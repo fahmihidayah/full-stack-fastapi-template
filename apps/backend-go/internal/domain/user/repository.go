@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
 
 	"codeberg.org/gmhafiz/go8/internal/middleware"
 )
@@ -26,6 +27,8 @@ type Repository interface {
 	Create(ctx context.Context, u *User) (*User, error)
 	Update(ctx context.Context, u *User) (*User, error)
 	UpdatePasswordHash(ctx context.Context, id uuid.UUID, hashedPassword string) error
+	MarkEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error
+	UpdateLastAuthenticatedAt(ctx context.Context, id uuid.UUID, at time.Time) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 
@@ -37,7 +40,7 @@ func NewRepository(db *sqlx.DB) Repository {
 	return &postgresRepo{db: db}
 }
 
-const userColumns = `id, full_name, email, hashed_password, is_active, is_superuser, created_at`
+const userColumns = `id, full_name, email, COALESCE(hashed_password, '') AS hashed_password, is_active, is_superuser, email_verified_at, scopes, last_authenticated_at, created_at`
 
 func (r *postgresRepo) GetByID(ctx context.Context, id uuid.UUID) (*User, error) {
 	var u User
@@ -72,12 +75,17 @@ func (r *postgresRepo) GetAuthUserByID(ctx context.Context, id uuid.UUID) (*midd
 	if u.FullName != nil {
 		fullName = *u.FullName
 	}
+	scopes := make([]string, len(u.Scopes))
+	copy(scopes, u.Scopes)
 	return &middleware.AuthUser{
-		ID:          u.ID,
-		Email:       u.Email,
-		FullName:    fullName,
-		IsActive:    u.IsActive,
-		IsSuperuser: u.IsSuperuser,
+		ID:                  u.ID,
+		Email:               u.Email,
+		FullName:            fullName,
+		IsActive:            u.IsActive,
+		IsSuperuser:         u.IsSuperuser,
+		EmailVerified:       u.EmailVerifiedAt != nil,
+		Scopes:              scopes,
+		LastAuthenticatedAt: u.LastAuthenticatedAt,
 	}, nil
 }
 
@@ -101,15 +109,19 @@ func (r *postgresRepo) Create(ctx context.Context, u *User) (*User, error) {
 		id = uuid.New()
 	}
 	now := time.Now().UTC()
+	scopes := u.Scopes
+	if len(scopes) == 0 {
+		scopes = pq.StringArray{"app"}
+	}
 	var created User
 	err := r.db.GetContext(ctx, &created, `
-		INSERT INTO users (id, full_name, email, hashed_password, is_active, is_superuser, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO users (id, full_name, email, hashed_password, is_active, is_superuser, email_verified_at, scopes, last_authenticated_at, created_at)
+		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6, $7, $8, $9, $10)
 		RETURNING `+userColumns,
 		id,
 		u.FullName,
 		strings.ToLower(strings.TrimSpace(u.Email)),
-		u.HashedPassword, u.IsActive, u.IsSuperuser, now,
+		u.HashedPassword, u.IsActive, u.IsSuperuser, u.EmailVerifiedAt, scopes, u.LastAuthenticatedAt, now,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -121,17 +133,22 @@ func (r *postgresRepo) Create(ctx context.Context, u *User) (*User, error) {
 }
 
 func (r *postgresRepo) Update(ctx context.Context, u *User) (*User, error) {
+	scopes := u.Scopes
+	if len(scopes) == 0 {
+		scopes = pq.StringArray{"app"}
+	}
 	var updated User
 	err := r.db.GetContext(ctx, &updated, `
 		UPDATE users
-		SET full_name = $1, email = $2, hashed_password = $3, is_active = $4, is_superuser = $5
-		WHERE id = $6
+		SET full_name = $1, email = $2, hashed_password = NULLIF($3, ''), is_active = $4, is_superuser = $5, scopes = $6
+		WHERE id = $7
 		RETURNING `+userColumns,
 		u.FullName,
 		strings.ToLower(strings.TrimSpace(u.Email)),
 		u.HashedPassword,
 		u.IsActive,
 		u.IsSuperuser,
+		scopes,
 		u.ID,
 	)
 	if err != nil {
@@ -147,7 +164,31 @@ func (r *postgresRepo) Update(ctx context.Context, u *User) (*User, error) {
 }
 
 func (r *postgresRepo) UpdatePasswordHash(ctx context.Context, id uuid.UUID, hashedPassword string) error {
-	res, err := r.db.ExecContext(ctx, `UPDATE users SET hashed_password = $1 WHERE id = $2`, hashedPassword, id)
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET hashed_password = NULLIF($1, '') WHERE id = $2`, hashedPassword, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *postgresRepo) MarkEmailVerified(ctx context.Context, id uuid.UUID, verifiedAt time.Time) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET email_verified_at = $1, is_active = TRUE WHERE id = $2`, verifiedAt, id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (r *postgresRepo) UpdateLastAuthenticatedAt(ctx context.Context, id uuid.UUID, at time.Time) error {
+	res, err := r.db.ExecContext(ctx, `UPDATE users SET last_authenticated_at = $1 WHERE id = $2`, at, id)
 	if err != nil {
 		return err
 	}

@@ -38,6 +38,7 @@ type Sender interface {
 	BuildTestEmail(emailTo string) (Message, error)
 	BuildResetPasswordEmail(emailTo, username, token string, validHours int) (Message, error)
 	BuildNewAccountEmail(emailTo, username string) (Message, error)
+	BuildVerificationEmail(emailTo, username, token string, validHours int) (Message, error)
 }
 
 type Service struct {
@@ -207,6 +208,25 @@ func (s *Service) BuildNewAccountEmail(emailTo, username string) (Message, error
 		Subject:     fmt.Sprintf("%s - New account for user %s", s.projectName, username),
 		HTMLContent: html,
 		TextContent: fmt.Sprintf("Welcome to %s, %s! Sign in at %s.", s.projectName, username, s.frontendHost),
+	}, nil
+}
+
+func (s *Service) BuildVerificationEmail(emailTo, username, token string, validHours int) (Message, error) {
+	link := fmt.Sprintf("%s/verify-email?token=%s", s.frontendHost, token)
+	html, err := renderTemplate("verify_email.html", map[string]any{
+		"ProjectName": s.projectName,
+		"Username":    username,
+		"Email":       emailTo,
+		"Link":        link,
+		"ValidHours":  validHours,
+	})
+	if err != nil {
+		return Message{}, err
+	}
+	return Message{
+		Subject:     fmt.Sprintf("%s - Verify your email address", s.projectName),
+		HTMLContent: html,
+		TextContent: fmt.Sprintf("Verify your %s email address using this link (valid %d hours): %s", s.projectName, validHours, link),
 	}, nil
 }
 

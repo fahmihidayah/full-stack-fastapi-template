@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -33,6 +35,7 @@ type jwtHeader struct {
 
 // TokenClaims represents the signed payload of an HS256 JWT.
 type TokenClaims struct {
+	JTI  string `json:"jti,omitempty"`
 	Sub  string `json:"sub"`
 	Type string `json:"type"`
 	Pwf  string `json:"pwf,omitempty"`
@@ -70,6 +73,7 @@ func CreateToken(subject, tokenType, secretKey string, ttl time.Duration) (strin
 	}
 	now := time.Now().UTC()
 	claims := TokenClaims{
+		JTI:  uuid.NewString(),
 		Sub:  subject,
 		Type: tokenType,
 		Iat:  now.Unix(),
@@ -85,6 +89,7 @@ func CreatePasswordResetToken(email, hashedPassword, secretKey string, ttl time.
 	}
 	now := time.Now().UTC()
 	claims := TokenClaims{
+		JTI:  uuid.NewString(),
 		Sub:  email,
 		Type: TokenTypePasswordReset,
 		Pwf:  PasswordFingerprint(hashedPassword),

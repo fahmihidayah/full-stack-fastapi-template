@@ -43,6 +43,11 @@ func RegisterHTTPEndPoints(
 		r.Post("/api/v1/reset-password/", h.ResetPassword)
 		r.Post("/api/v1/reset-password", h.ResetPassword)
 		r.Post("/api/v1/users/signup", h.Signup)
+		r.Post("/api/v1/users/verify-email", h.VerifyEmail)
+		r.Post("/api/v1/users/resend-verification", h.ResendVerification)
+		r.Get("/api/v1/auth/providers", h.OAuthProviders)
+		r.Get("/api/v1/auth/{provider}/login", h.OAuthLogin)
+		r.Get("/api/v1/auth/{provider}/callback", h.OAuthCallback)
 	})
 
 	// Authenticated routes
@@ -59,6 +64,8 @@ func RegisterHTTPEndPoints(
 			ur.Patch("/me", h.UpdateUserMe)
 			ur.Patch("/me/password", h.UpdatePasswordMe)
 			ur.Delete("/me", h.DeleteUserMe)
+			ur.Get("/me/identities", h.ListIdentities)
+			ur.Delete("/me/identities/{provider}", h.UnlinkIdentity)
 			ur.Get("/{userID}", h.ReadUserByID)
 
 			ur.Group(func(sr chi.Router) {
@@ -556,6 +563,100 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{"message": "User deleted successfully"})
 }
 
+// VerifyEmail validates an email confirmation token and returns fresh auth tokens.
+func (h *Handler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	var req VerifyEmailRequest
+	if err := request.DecodeJSON(w, r, &req); err != nil {
+		writeDetail(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	tok, err := h.service.VerifyEmail(r.Context(), req.Token)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, tok)
+}
+
+// ResendVerification dispatches a new verification email if the account is unverified.
+func (h *Handler) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	var req ResendVerificationRequest
+	if err := request.DecodeJSON(w, r, &req); err != nil {
+		writeDetail(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	_ = h.service.ResendVerification(r.Context(), req.Email)
+	respond.JSON(w, http.StatusOK, map[string]string{
+		"message": "If that email is registered and unverified, we sent a confirmation link",
+	})
+}
+
+// OAuthProviders lists all configured external OAuth2/OIDC providers.
+func (h *Handler) OAuthProviders(w http.ResponseWriter, _ *http.Request) {
+	respond.JSON(w, http.StatusOK, OAuthProvidersResponse{
+		Providers: h.service.OAuthProviders(),
+	})
+}
+
+// OAuthLogin starts an OAuth2+PKCE authorization flow. Pass ?mode=json to receive the auth URL as JSON.
+func (h *Handler) OAuthLogin(w http.ResponseWriter, r *http.Request) {
+	provider := chi.URLParam(r, "provider")
+	redirectURI := r.URL.Query().Get("redirect_uri")
+	res, err := h.service.StartOAuth(r.Context(), provider, redirectURI)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	if strings.EqualFold(r.URL.Query().Get("mode"), "json") {
+		respond.JSON(w, http.StatusOK, res)
+		return
+	}
+	http.Redirect(w, r, res.AuthURL, http.StatusFound)
+}
+
+// OAuthCallback completes an OAuth2+PKCE login and returns Bearer + refresh tokens.
+func (h *Handler) OAuthCallback(w http.ResponseWriter, r *http.Request) {
+	provider := chi.URLParam(r, "provider")
+	code := r.URL.Query().Get("code")
+	state := r.URL.Query().Get("state")
+	tok, err := h.service.CompleteOAuth(r.Context(), provider, code, state)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, tok)
+}
+
+// ListIdentities lists linked external OAuth2/OIDC identities for the authenticated user.
+func (h *Handler) ListIdentities(w http.ResponseWriter, r *http.Request) {
+	actor, ok := middleware.AuthUserFromContext(r.Context())
+	if !ok {
+		writeDetail(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+	res, err := h.service.ListIdentities(r.Context(), actor)
+	if err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, res)
+}
+
+// UnlinkIdentity removes a linked external OAuth2/OIDC identity from the authenticated user.
+func (h *Handler) UnlinkIdentity(w http.ResponseWriter, r *http.Request) {
+	actor, ok := middleware.AuthUserFromContext(r.Context())
+	if !ok {
+		writeDetail(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+	provider := chi.URLParam(r, "provider")
+	if err := h.service.UnlinkIdentity(r.Context(), actor, provider); err != nil {
+		handleServiceError(w, r, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]string{"message": "Identity unlinked successfully"})
+}
+
 func parsePagination(r *http.Request) (skip, limit int) {
 	limit = 100
 	if s := r.URL.Query().Get("skip"); s != "" {
@@ -582,16 +683,23 @@ func handleServiceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrInvalidRefreshToken):
 		writeDetail(w, http.StatusUnauthorized, err.Error())
-	case errors.Is(err, ErrInvalidCredentials), errors.Is(err, ErrInvalidResetToken):
+	case errors.Is(err, ErrInvalidCredentials),
+		errors.Is(err, ErrInvalidResetToken),
+		errors.Is(err, ErrInvalidConfirmationToken),
+		errors.Is(err, ErrInvalidOAuthState),
+		errors.Is(err, ErrOAuthEmailMissing),
+		errors.Is(err, ErrCannotUnlinkLast):
 		writeDetail(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, ErrInactiveUser), errors.Is(err, ErrInvalidPassword), errors.Is(err, ErrInvalidEmail), errors.Is(err, ErrSamePassword):
 		writeDetail(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, ErrForbidden), errors.Is(err, ErrSuperuserSelfDelete):
+	case errors.Is(err, ErrForbidden), errors.Is(err, ErrSuperuserSelfDelete), errors.Is(err, ErrNotLocalUser):
 		writeDetail(w, http.StatusForbidden, err.Error())
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrIdentityNotFound), errors.Is(err, ErrOAuthProviderNotConfigured):
 		writeDetail(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, ErrEmailConflict):
+	case errors.Is(err, ErrEmailConflict), errors.Is(err, ErrIdentityConflict):
 		writeDetail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ErrOAuthExchangeFailed):
+		writeDetail(w, http.StatusBadGateway, err.Error())
 	default:
 		slog.ErrorContext(r.Context(), "user handler internal error",
 			"method", r.Method,

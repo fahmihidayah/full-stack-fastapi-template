@@ -28,6 +28,8 @@ type (
 	NewPassword             user.ResetPasswordRequest
 	RefreshTokenRequest     user.RefreshTokenRequest
 	LogoutRequest           user.LogoutRequest
+	VerifyEmailRequest      user.VerifyEmailRequest
+	ResendVerificationReq   user.ResendVerificationRequest
 	PrivateUserCreate       user.PrivateCreateRequest
 	PostCreate              post.CreateRequest
 	CategoryPublic          category.Category
@@ -227,6 +229,90 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 		Summary:     "Register User",
 		Tags:        []string{"users"},
 	}, func(_ context.Context, _ *struct{ Body UserRegister }) (*struct{ Body user.UserPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-verify_email",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/users/verify-email",
+		Summary:     "Verify Email",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *struct{ Body VerifyEmailRequest }) (*struct{ Body user.Token }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-resend_verification",
+		Method:      http.MethodPost,
+		Path:        "/api/v1/users/resend-verification",
+		Summary:     "Resend Verification Email",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *struct{ Body ResendVerificationReq }) (*struct{ Body Message }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "auth-list_oauth_providers",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/auth/providers",
+		Summary:     "List Configured OAuth Providers",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *struct{}) (*struct{ Body user.OAuthProvidersResponse }, error) {
+		return nil, nil
+	})
+
+	type oauthProviderInput struct {
+		Provider    string `path:"provider"`
+		Mode        string `query:"mode" enum:"redirect,json"`
+		RedirectURI string `query:"redirect_uri"`
+	}
+	huma.Register(api, huma.Operation{
+		OperationID: "auth-oauth_login",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/auth/{provider}/login",
+		Summary:     "Start OAuth2 PKCE Login",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *oauthProviderInput) (*struct{ Body user.OAuthStartResponse }, error) {
+		return nil, nil
+	})
+
+	type oauthCallbackInput struct {
+		Provider string `path:"provider"`
+		Code     string `query:"code" required:"true"`
+		State    string `query:"state" required:"true"`
+	}
+	huma.Register(api, huma.Operation{
+		OperationID: "auth-oauth_callback",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/auth/{provider}/callback",
+		Summary:     "Complete OAuth2 PKCE Callback",
+		Tags:        []string{"login"},
+	}, func(_ context.Context, _ *oauthCallbackInput) (*struct{ Body user.Token }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-list_my_identities",
+		Method:      http.MethodGet,
+		Path:        "/api/v1/users/me/identities",
+		Summary:     "List Linked OAuth Identities",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct{}) (*struct{ Body user.UserIdentitiesPublic }, error) {
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "users-unlink_my_identity",
+		Method:      http.MethodDelete,
+		Path:        "/api/v1/users/me/identities/{provider}",
+		Summary:     "Unlink OAuth Identity",
+		Tags:        []string{"users"},
+		Security:    sec,
+	}, func(_ context.Context, _ *struct {
+		Provider string `path:"provider"`
+	}) (*struct{ Body Message }, error) {
 		return nil, nil
 	})
 

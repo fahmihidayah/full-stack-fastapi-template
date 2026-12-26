@@ -14,9 +14,23 @@ type Auth struct {
 	AccessTokenExpire        time.Duration `split_words:"true" default:"30m"`
 	RefreshTokenExpire       time.Duration `split_words:"true" default:"168h"` // 7 days
 	PasswordResetTokenExpire time.Duration `split_words:"true" default:"48h"`
+	PasswordResetDebounce    time.Duration `split_words:"true" default:"2m"`
+	RequireEmailVerification bool          `split_words:"true" default:"false"`
+	ConfirmationTokenExpire  time.Duration `split_words:"true" default:"24h"`
+	ConfirmationDebounce     time.Duration `split_words:"true" default:"2m"`
+	StepUpAuthThreshold      time.Duration `split_words:"true" default:"15m"`
+	DefaultScopes            []string      `split_words:"true" default:"app"`
 	RateLimitRequests        int           `split_words:"true" default:"30"`
 	RateLimitWindow          time.Duration `split_words:"true" default:"1m"`
 	TrustedProxies           []string      `split_words:"true"`
+
+	// OAuth2 / OIDC external identity providers
+	OAuthRedirectBaseURL string `split_words:"true"`
+	OAuthStateTTL        time.Duration `split_words:"true" default:"10m"`
+	GoogleClientID       string `split_words:"true"`
+	GoogleClientSecret   string `split_words:"true"`
+	GitHubClientID       string `split_words:"true"`
+	GitHubClientSecret   string `split_words:"true"`
 }
 
 func NewAuth() Auth {

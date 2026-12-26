@@ -25,19 +25,37 @@ func (s *Server) InitDomains() {
 	// FastAPI-parity domains (JWT Auth + Users, Email/Utils, Media, Categories, Posts)
 	userRepo := user.NewRepository(s.sqlx)
 	refreshRepo := user.NewRefreshTokenRepository(s.sqlx)
-	authMW := middleware.AuthenticateJWT(s.cfg.Auth.SecretKey, userRepo)
-	optionalAuthMW := middleware.OptionalJWT(s.cfg.Auth.SecretKey, userRepo)
-	superuserMW := middleware.RequireSuperuser
+	confirmRepo := user.NewConfirmationTokenRepository(s.sqlx)
+	identityRepo := user.NewIdentityRepository(s.sqlx)
 
-	var rlStore middleware.RateLimitStore
+	var (
+		rlStore    middleware.RateLimitStore
+		denylist   middleware.TokenDenylist
+		oauthState user.OAuthStateStore
+		cooldown   user.CooldownStore
+	)
 	switch {
 	case s.cluster != nil:
 		rlStore = middleware.NewRedisRateLimitStore(s.cluster, "ratelimit:auth:")
+		denylist = middleware.NewRedisTokenDenylist(s.cluster, "auth:denylist:")
+		oauthState = user.NewRedisOAuthStateStore(s.cluster, "auth:oauth_state:")
+		cooldown = user.NewRedisCooldownStore(s.cluster, "auth:cooldown:")
 	case s.cache != nil:
 		rlStore = middleware.NewRedisRateLimitStore(s.cache, "ratelimit:auth:")
+		denylist = middleware.NewRedisTokenDenylist(s.cache, "auth:denylist:")
+		oauthState = user.NewRedisOAuthStateStore(s.cache, "auth:oauth_state:")
+		cooldown = user.NewRedisCooldownStore(s.cache, "auth:cooldown:")
 	default:
 		rlStore = middleware.NewMemoryRateLimitStore()
+		denylist = middleware.NewMemoryTokenDenylist()
+		oauthState = user.NewMemoryOAuthStateStore()
+		cooldown = user.NewMemoryCooldownStore()
 	}
+
+	authMW := middleware.AuthenticateJWTWithDenylist(s.cfg.Auth.SecretKey, userRepo, denylist)
+	optionalAuthMW := middleware.OptionalJWTWithDenylist(s.cfg.Auth.SecretKey, userRepo, denylist)
+	superuserMW := middleware.RequireSuperuser
+
 	authRateLimiter := middleware.NewRateLimiterWithStore(
 		rlStore,
 		s.cfg.Auth.RateLimitRequests,
@@ -58,7 +76,14 @@ func (s *Server) InitDomains() {
 
 	mediaSvc := s.initMedia(authMW)
 
-	userSvc := user.NewService(userRepo, s.cfg.Auth, mailer, mediaSvc).WithRefreshTokens(refreshRepo)
+	oauthRegistry := user.NewOAuthRegistryFromConfig(s.cfg.Auth)
+	userSvc := user.NewService(userRepo, s.cfg.Auth, mailer, mediaSvc).
+		WithRefreshTokens(refreshRepo).
+		WithConfirmationTokens(confirmRepo).
+		WithIdentityRepository(identityRepo).
+		WithOAuth(oauthRegistry, oauthState).
+		WithTokenDenylist(denylist).
+		WithCooldownStore(cooldown)
 	user.RegisterHTTPEndPoints(s.router, userSvc, authMW, superuserMW, authRateLimiter)
 	if strings.EqualFold(s.cfg.API.Env, "development") {
 		user.RegisterPrivateEndpoints(s.router, userSvc)

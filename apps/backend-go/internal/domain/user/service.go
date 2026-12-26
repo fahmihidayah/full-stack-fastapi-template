@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 
 	"codeberg.org/gmhafiz/go8/config"
 	"codeberg.org/gmhafiz/go8/internal/domain/email"
@@ -27,6 +28,7 @@ var (
 	ErrSamePassword        = errors.New("new password cannot be the same as the current one")
 	ErrSuperuserSelfDelete = errors.New("super users are not allowed to delete themselves")
 	ErrInvalidResetToken   = errors.New("invalid or expired password reset token")
+	ErrNotLocalUser        = errors.New("account uses external sign-in and has no local password")
 )
 
 // MediaCleaner deletes stored media files belonging to a user before user deletion.
@@ -35,11 +37,17 @@ type MediaCleaner interface {
 }
 
 type Service struct {
-	repo         Repository
-	refreshRepo  RefreshTokenRepository
-	cfg          config.Auth
-	mailer       email.Sender
-	mediaCleaner MediaCleaner
+	repo          Repository
+	refreshRepo   RefreshTokenRepository
+	confirmRepo   ConfirmationTokenRepository
+	identityRepo  IdentityRepository
+	oauthRegistry *OAuthRegistry
+	oauthStates   OAuthStateStore
+	denylist      middleware.TokenDenylist
+	cooldown      CooldownStore
+	cfg           config.Auth
+	mailer        email.Sender
+	mediaCleaner  MediaCleaner
 }
 
 func NewService(repo Repository, cfg config.Auth, mailer email.Sender, cleaners ...MediaCleaner) *Service {
@@ -59,6 +67,93 @@ func NewService(repo Repository, cfg config.Auth, mailer email.Sender, cleaners 
 func (s *Service) WithRefreshTokens(repo RefreshTokenRepository) *Service {
 	s.refreshRepo = repo
 	return s
+}
+
+// WithConfirmationTokens attaches a ConfirmationTokenRepository to enable email verification flows.
+func (s *Service) WithConfirmationTokens(repo ConfirmationTokenRepository) *Service {
+	s.confirmRepo = repo
+	return s
+}
+
+// WithIdentityRepository attaches an IdentityRepository for external OAuth2/OIDC account links.
+func (s *Service) WithIdentityRepository(repo IdentityRepository) *Service {
+	s.identityRepo = repo
+	return s
+}
+
+// WithOAuth attaches an OAuthRegistry and OAuthStateStore for multi-provider OAuth2+PKCE login.
+func (s *Service) WithOAuth(registry *OAuthRegistry, states OAuthStateStore) *Service {
+	s.oauthRegistry = registry
+	s.oauthStates = states
+	return s
+}
+
+// WithTokenDenylist attaches a TokenDenylist for immediate access JWT revocation on logout/password change.
+func (s *Service) WithTokenDenylist(denylist middleware.TokenDenylist) *Service {
+	s.denylist = denylist
+	return s
+}
+
+// WithCooldownStore attaches a CooldownStore for per-account password-reset debounce.
+func (s *Service) WithCooldownStore(store CooldownStore) *Service {
+	s.cooldown = store
+	return s
+}
+
+func (s *Service) defaultScopes() pq.StringArray {
+	if len(s.cfg.DefaultScopes) > 0 {
+		out := make(pq.StringArray, len(s.cfg.DefaultScopes))
+		copy(out, s.cfg.DefaultScopes)
+		return out
+	}
+	return pq.StringArray{"app"}
+}
+
+func (s *Service) confirmationTTL() time.Duration {
+	if s.cfg.ConfirmationTokenExpire > 0 {
+		return s.cfg.ConfirmationTokenExpire
+	}
+	return 24 * time.Hour
+}
+
+func (s *Service) issueTokens(ctx context.Context, u *User) (*Token, error) {
+	now := time.Now().UTC()
+	_ = s.repo.UpdateLastAuthenticatedAt(ctx, u.ID, now)
+
+	tokenStr, err := security.CreateToken(
+		u.ID.String(),
+		security.TokenTypeAccess,
+		s.cfg.SecretKey,
+		s.cfg.AccessTokenExpire,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	var refreshPlain string
+	if s.refreshRepo != nil {
+		plain, hash, err := security.GenerateOpaqueToken()
+		if err != nil {
+			return nil, err
+		}
+		if err := s.refreshRepo.Create(ctx, &RefreshToken{
+			ID:        uuid.New(),
+			UserID:    u.ID,
+			TokenHash: hash,
+			FamilyID:  uuid.New(),
+			ExpiresAt: now.Add(s.refreshTTL()),
+			CreatedAt: now,
+		}); err != nil {
+			return nil, err
+		}
+		refreshPlain = plain
+	}
+
+	return &Token{
+		AccessToken:  tokenStr,
+		RefreshToken: refreshPlain,
+		TokenType:    "bearer",
+	}, nil
 }
 
 func (s *Service) refreshTTL() time.Duration {
@@ -90,7 +185,7 @@ func validatePassword(password string) error {
 // Login authenticates by email & password, upgrades legacy bcrypt hashes, and returns a Bearer JWT.
 func (s *Service) Login(ctx context.Context, emailAddr, password string) (*Token, error) {
 	u, err := s.repo.GetByEmail(ctx, emailAddr)
-	if err != nil {
+	if err != nil || u.HashedPassword == "" {
 		security.VerifyDummy(password)
 		return nil, ErrInvalidCredentials
 	}
@@ -106,41 +201,7 @@ func (s *Service) Login(ctx context.Context, emailAddr, password string) (*Token
 		return nil, ErrInactiveUser
 	}
 
-	tokenStr, err := security.CreateToken(
-		u.ID.String(),
-		security.TokenTypeAccess,
-		s.cfg.SecretKey,
-		s.cfg.AccessTokenExpire,
-	)
-	if err != nil {
-		return nil, err
-	}
-
-	var refreshPlain string
-	if s.refreshRepo != nil {
-		plain, hash, err := security.GenerateOpaqueToken()
-		if err != nil {
-			return nil, err
-		}
-		now := time.Now().UTC()
-		if err := s.refreshRepo.Create(ctx, &RefreshToken{
-			ID:        uuid.New(),
-			UserID:    u.ID,
-			TokenHash: hash,
-			FamilyID:  uuid.New(),
-			ExpiresAt: now.Add(s.refreshTTL()),
-			CreatedAt: now,
-		}); err != nil {
-			return nil, err
-		}
-		refreshPlain = plain
-	}
-
-	return &Token{
-		AccessToken:  tokenStr,
-		RefreshToken: refreshPlain,
-		TokenType:    "bearer",
-	}, nil
+	return s.issueTokens(ctx, u)
 }
 
 // Refresh validates an opaque refresh token, detects reuse attacks (revoking the entire family),
@@ -220,8 +281,12 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (*Token, 
 	}, nil
 }
 
-// Logout revokes the supplied refresh token, or all refresh tokens for the authenticated user if none is provided.
+// Logout revokes the active access JWT (via denylist) and the supplied refresh token
+// (or all refresh tokens for the authenticated user if none is provided).
 func (s *Service) Logout(ctx context.Context, actor *middleware.AuthUser, rawRefreshToken string) error {
+	if s.denylist != nil && actor != nil && actor.TokenJTI != "" {
+		_ = s.denylist.Revoke(ctx, actor.TokenJTI, actor.TokenExp)
+	}
 	if s.refreshRepo == nil {
 		return nil
 	}
@@ -235,14 +300,20 @@ func (s *Service) Logout(ctx context.Context, actor *middleware.AuthUser, rawRef
 }
 
 // RecoverPassword dispatches a single-use password reset email if the user exists.
-// Always returns nil for unknown emails to prevent account enumeration.
+// Always returns nil for unknown emails or debounced requests to prevent account enumeration.
 func (s *Service) RecoverPassword(ctx context.Context, rawEmail string) error {
 	u, err := s.repo.GetByEmail(ctx, rawEmail)
-	if err != nil || !u.IsActive {
+	if err != nil || !u.IsActive || u.HashedPassword == "" {
 		return nil
 	}
 	if s.mailer == nil || !s.mailer.Enabled() {
 		return nil
+	}
+	if s.cooldown != nil && s.cfg.PasswordResetDebounce > 0 {
+		allowed, err := s.cooldown.Acquire(ctx, "pwdreset:"+u.ID.String(), s.cfg.PasswordResetDebounce)
+		if err == nil && !allowed {
+			return nil
+		}
 	}
 
 	resetToken, err := security.CreatePasswordResetToken(
@@ -330,7 +401,8 @@ func (s *Service) ResetPassword(ctx context.Context, req ResetPasswordRequest) e
 	return nil
 }
 
-// Signup creates a standard active non-superuser account.
+// Signup creates a standard non-superuser account. When RequireEmailVerification is enabled,
+// the account starts inactive until verified via VerifyEmail.
 func (s *Service) Signup(ctx context.Context, req RegisterRequest) (*UserPublic, error) {
 	emailAddr, err := validateEmail(req.Email)
 	if err != nil {
@@ -343,19 +415,104 @@ func (s *Service) Signup(ctx context.Context, req RegisterRequest) (*UserPublic,
 	if err != nil {
 		return nil, err
 	}
+	isActive := !s.cfg.RequireEmailVerification
 	created, err := s.repo.Create(ctx, &User{
 		ID:             uuid.New(),
 		Email:          emailAddr,
 		FullName:       req.FullName,
 		HashedPassword: hashed,
-		IsActive:       true,
+		IsActive:       isActive,
 		IsSuperuser:    false,
+		Scopes:         s.defaultScopes(),
 	})
 	if err != nil {
 		return nil, err
 	}
+	if s.cfg.RequireEmailVerification {
+		_ = s.dispatchConfirmationEmail(ctx, created)
+	}
 	pub := ToPublic(created)
 	return &pub, nil
+}
+
+func (s *Service) dispatchConfirmationEmail(ctx context.Context, u *User) error {
+	if s.confirmRepo == nil {
+		return nil
+	}
+	plain, hash, err := security.GenerateOpaqueToken()
+	if err != nil {
+		return err
+	}
+	ttl := s.confirmationTTL()
+	now := time.Now().UTC()
+	if err := s.confirmRepo.Create(ctx, &ConfirmationToken{
+		ID:        uuid.New(),
+		UserID:    u.ID,
+		TokenHash: hash,
+		ExpiresAt: now.Add(ttl),
+		CreatedAt: now,
+	}); err != nil {
+		return err
+	}
+	if s.mailer != nil && s.mailer.Enabled() {
+		validHours := int(ttl.Hours())
+		if validHours < 1 {
+			validHours = 1
+		}
+		if msg, err := s.mailer.BuildVerificationEmail(u.Email, u.Email, plain, validHours); err == nil {
+			s.mailer.SendAsync(u.Email, msg)
+		}
+	}
+	return nil
+}
+
+// VerifyEmail validates a single-use opaque confirmation token, activates/verifies the user,
+// and returns fresh auth tokens.
+func (s *Service) VerifyEmail(ctx context.Context, rawToken string) (*Token, error) {
+	if s.confirmRepo == nil {
+		return nil, ErrInvalidConfirmationToken
+	}
+	raw := strings.TrimSpace(rawToken)
+	if raw == "" {
+		return nil, ErrInvalidConfirmationToken
+	}
+	rec, err := s.confirmRepo.GetByHash(ctx, security.HashOpaqueToken(raw))
+	if err != nil {
+		return nil, ErrInvalidConfirmationToken
+	}
+	if rec.ConsumedAt != nil || time.Now().UTC().After(rec.ExpiresAt) {
+		return nil, ErrInvalidConfirmationToken
+	}
+	if err := s.confirmRepo.Consume(ctx, rec.ID); err != nil {
+		return nil, ErrInvalidConfirmationToken
+	}
+	if err := s.repo.MarkEmailVerified(ctx, rec.UserID, time.Now().UTC()); err != nil {
+		return nil, err
+	}
+	u, err := s.repo.GetByID(ctx, rec.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return s.issueTokens(ctx, u)
+}
+
+// ResendVerification issues a new confirmation email for unverified accounts, respecting debounce.
+// Always returns nil for unknown or already-verified emails to prevent account enumeration.
+func (s *Service) ResendVerification(ctx context.Context, rawEmail string) error {
+	if s.confirmRepo == nil {
+		return nil
+	}
+	u, err := s.repo.GetByEmail(ctx, rawEmail)
+	if err != nil || u.EmailVerifiedAt != nil {
+		return nil
+	}
+	if s.cfg.ConfirmationDebounce > 0 {
+		recent, err := s.confirmRepo.HasRecent(ctx, u.ID, time.Now().UTC().Add(-s.cfg.ConfirmationDebounce))
+		if err == nil && recent {
+			return nil
+		}
+	}
+	return s.dispatchConfirmationEmail(ctx, u)
 }
 
 // CreatePrivateUser creates a user directly (development-only endpoint for E2E tests).
@@ -411,6 +568,10 @@ func (s *Service) CreateUser(ctx context.Context, req CreateRequest) (*UserPubli
 	if req.IsSuperuser != nil {
 		isSuperuser = *req.IsSuperuser
 	}
+	scopes := s.defaultScopes()
+	if len(req.Scopes) > 0 {
+		scopes = pq.StringArray(req.Scopes)
+	}
 	created, err := s.repo.Create(ctx, &User{
 		ID:             uuid.New(),
 		Email:          emailAddr,
@@ -418,6 +579,7 @@ func (s *Service) CreateUser(ctx context.Context, req CreateRequest) (*UserPubli
 		HashedPassword: hashed,
 		IsActive:       isActive,
 		IsSuperuser:    isSuperuser,
+		Scopes:         scopes,
 	})
 	if err != nil {
 		return nil, err
@@ -486,6 +648,9 @@ func (s *Service) UpdateMyPassword(ctx context.Context, actor *middleware.AuthUs
 	if err != nil {
 		return err
 	}
+	if u.HashedPassword == "" {
+		return ErrNotLocalUser
+	}
 	valid, _, err := security.VerifyAndUpdatePassword(req.CurrentPassword, u.HashedPassword)
 	if err != nil || !valid {
 		return fmt.Errorf("%w: incorrect current password", ErrInvalidCredentials)
@@ -499,6 +664,10 @@ func (s *Service) UpdateMyPassword(ctx context.Context, actor *middleware.AuthUs
 	}
 	if err := s.repo.UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
 		return err
+	}
+	_ = s.repo.UpdateLastAuthenticatedAt(ctx, u.ID, time.Now().UTC())
+	if s.denylist != nil && actor.TokenJTI != "" {
+		_ = s.denylist.Revoke(ctx, actor.TokenJTI, actor.TokenExp)
 	}
 	if s.refreshRepo != nil {
 		_ = s.refreshRepo.RevokeAllByUser(ctx, u.ID)
@@ -539,6 +708,9 @@ func (s *Service) UpdateUser(ctx context.Context, targetID uuid.UUID, req Update
 	}
 	if req.IsSuperuser != nil {
 		u.IsSuperuser = *req.IsSuperuser
+	}
+	if len(req.Scopes) > 0 {
+		u.Scopes = pq.StringArray(req.Scopes)
 	}
 	if req.Password != nil {
 		if err := validatePassword(*req.Password); err != nil {

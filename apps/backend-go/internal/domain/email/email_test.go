@@ -39,6 +39,11 @@ func TestEmailTemplatesAutoEscapeAndNoPlaintextPassword(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, welcomeMsg.HTMLContent, "Alice")
 	assert.NotContains(t, welcomeMsg.HTMLContent, "Password:")
+
+	verifyMsg, err := svc.BuildVerificationEmail("u@example.com", "<b>Alice</b>", "verif123", 24)
+	require.NoError(t, err)
+	assert.Contains(t, verifyMsg.HTMLContent, "&lt;b&gt;Alice&lt;/b&gt;")
+	assert.Contains(t, verifyMsg.HTMLContent, "https://app.example.com/verify-email?token=verif123")
 }
 
 type fakeSender struct {
@@ -57,6 +62,9 @@ func (f *fakeSender) BuildResetPasswordEmail(_, _, _ string, _ int) (email.Messa
 }
 func (f *fakeSender) BuildNewAccountEmail(_, _ string) (email.Message, error) {
 	return email.Message{Subject: "welcome", HTMLContent: "<p>welcome</p>"}, nil
+}
+func (f *fakeSender) BuildVerificationEmail(_, _, _ string, _ int) (email.Message, error) {
+	return email.Message{Subject: "verify", HTMLContent: "<p>verify</p>"}, nil
 }
 
 func TestEmailHandlers(t *testing.T) {
