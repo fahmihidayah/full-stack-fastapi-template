@@ -14,7 +14,7 @@ export async function getPostBySlugLoader(
     return response.data
   } catch (err) {
     const status = getApiErrorStatus(err)
-    if (status === 404 || status === 401 || status === 422) {
+    if (status === 400 || status === 404 || status === 401 || status === 422) {
       return null
     }
     throw err

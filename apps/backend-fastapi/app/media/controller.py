@@ -96,6 +96,7 @@ def upload_media(
 @router.get("/", response_model=MediaListPublic)
 def read_media_list(
     service: MediaServiceDep,
+    _current_user: CurrentUser,
     content_type_prefix: Annotated[
         str | None, Query(description="Filter by MIME prefix, e.g. 'image/'")
     ] = None,
@@ -113,6 +114,7 @@ def read_media_list(
 @router.get("/{id}", response_model=MediaPublic)
 def read_media(
     service: MediaServiceDep,
+    _current_user: CurrentUser,
     id: uuid.UUID,
 ) -> MediaPublic:
     """Get media metadata by ID."""

@@ -11,7 +11,7 @@ import { createSlugFrom } from '~/utils/slug'
 const updateCategorySchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100),
   slug: z.string().trim().max(100).optional(),
-  description: z.string().trim().max(500).optional(),
+  description: z.string().trim().max(255).optional(),
 })
 
 export async function updateCategoryAction({ request, params }: ActionFunctionArgs) {

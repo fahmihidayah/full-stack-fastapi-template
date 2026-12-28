@@ -14,7 +14,7 @@ export const createUser = async ({
   email: string
   password: string
 }) => {
-  const response = await PrivateService.createUser({
+  const response = await PrivateService.createPrivateUser({
     body: {
       email,
       password,

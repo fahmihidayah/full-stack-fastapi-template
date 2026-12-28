@@ -41,8 +41,8 @@ func TestBuildOpenAPISpec_FastAPIParity(t *testing.T) {
 		assert.Contains(t, spec.Paths, p, "expected path %s in OpenAPI 3.1 spec", p)
 	}
 
-	// Login schema must use lowercase username/password for OAuth2 form & frontend-tanstack SDK
-	// and also document application/json as a secondary content type.
+	// Login schema must use lowercase username/password and application/x-www-form-urlencoded
+	// so @hey-api/openapi-ts generates form-urlencoded login compatible with both Go and FastAPI.
 	loginSchema := spec.Components.Schemas.Map()["Body_login_login_access_token"]
 	require.NotNil(t, loginSchema)
 	assert.Contains(t, loginSchema.Properties, "username")
@@ -50,7 +50,7 @@ func TestBuildOpenAPISpec_FastAPIParity(t *testing.T) {
 	assert.NotContains(t, loginSchema.Properties, "Username")
 	loginContent := spec.Paths["/api/v1/login/access-token"].Post.RequestBody.Content
 	assert.Contains(t, loginContent, "application/x-www-form-urlencoded")
-	assert.Contains(t, loginContent, "application/json")
+	assert.NotContains(t, loginContent, "application/json")
 	assert.Contains(t, spec.Components.Schemas.Map(), "PostStatus")
 
 	// Default error responses must use FastAPI-parity {"detail": "..."} (application/json), not problem+json

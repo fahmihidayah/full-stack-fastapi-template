@@ -29,6 +29,7 @@ class PostRepository:
         self,
         *,
         visible_to: uuid.UUID | None = None,
+        published_only: bool = False,
         category_id: uuid.UUID | None = None,
         status: PostStatus | None = None,
         author_id: uuid.UUID | None = None,
@@ -38,7 +39,9 @@ class PostRepository:
     ) -> tuple[list[Post], int]:
         """Return filtered, deterministically ordered posts and total count."""
         conditions: list[Any] = []
-        if visible_to is not None:
+        if published_only:
+            conditions.append(Post.status == PostStatus.PUBLISHED)
+        elif visible_to is not None:
             conditions.append(
                 or_(
                     Post.status == PostStatus.PUBLISHED,

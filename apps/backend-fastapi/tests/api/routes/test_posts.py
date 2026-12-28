@@ -33,10 +33,43 @@ def _create_user_and_headers(
     return user.id, email, headers
 
 
-def test_posts_require_authentication(client: TestClient) -> None:
+def test_posts_require_authentication(
+    client: TestClient,
+    db: Session,
+    superuser_token_headers: dict[str, str],
+) -> None:
     fake_id = uuid.uuid4()
-    assert client.get(f"{settings.API_V1_STR}/posts/").status_code == 401
-    assert client.get(f"{settings.API_V1_STR}/posts/{fake_id}").status_code == 401
+    # Anonymous callers can list published posts and read published posts,
+    # while draft posts remain hidden and write endpoints require authentication.
+    draft_resp = client.post(
+        f"{settings.API_V1_STR}/posts/",
+        headers=superuser_token_headers,
+        json={"title": "Anon Hidden Draft", "content": make_lexical_doc(), "status": "draft"},
+    )
+    assert draft_resp.status_code == 200
+    draft_id = draft_resp.json()["id"]
+
+    pub_resp = client.post(
+        f"{settings.API_V1_STR}/posts/",
+        headers=superuser_token_headers,
+        json={
+            "title": "Anon Visible Published",
+            "content": make_lexical_doc(),
+            "status": "published",
+        },
+    )
+    assert pub_resp.status_code == 200
+    pub_id = pub_resp.json()["id"]
+
+    anon_list = client.get(f"{settings.API_V1_STR}/posts/")
+    assert anon_list.status_code == 200
+    anon_ids = {p["id"] for p in anon_list.json()["data"]}
+    assert pub_id in anon_ids
+    assert draft_id not in anon_ids
+
+    assert client.get(f"{settings.API_V1_STR}/posts/{pub_id}").status_code == 200
+    assert client.get(f"{settings.API_V1_STR}/posts/{draft_id}").status_code == 404
+    assert client.get(f"{settings.API_V1_STR}/posts/{fake_id}").status_code == 404
     assert (
         client.post(
             f"{settings.API_V1_STR}/posts/",
@@ -52,6 +85,7 @@ def test_posts_require_authentication(client: TestClient) -> None:
         == 401
     )
     assert client.delete(f"{settings.API_V1_STR}/posts/{fake_id}").status_code == 401
+    _ = db
 
 
 def test_create_post_defaults_and_derived_fields(

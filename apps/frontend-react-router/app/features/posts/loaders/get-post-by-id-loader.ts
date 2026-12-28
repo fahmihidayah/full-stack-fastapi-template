@@ -20,7 +20,8 @@ export async function getPostByIdLoader(
     })
   } catch (err) {
     if (err instanceof Response) throw err
-    if (getApiErrorStatus(err) === 404) {
+    const status = getApiErrorStatus(err)
+    if (status === 400 || status === 404 || status === 422) {
       return null
     }
     throw err

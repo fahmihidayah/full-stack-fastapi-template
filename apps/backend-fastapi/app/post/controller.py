@@ -4,7 +4,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.category.repository import CategoryRepository
-from app.core.deps import CurrentUser, LimitParam, SessionDep, SkipParam
+from app.core.deps import (
+    CurrentUser,
+    LimitParam,
+    OptionalCurrentUser,
+    SessionDep,
+    SkipParam,
+)
 from app.core.schemas import Message
 from app.post.model import PostCreate, PostPublic, PostsPublic, PostStatus, PostUpdate
 from app.post.repository import PostRepository
@@ -27,7 +33,7 @@ PostServiceDep = Annotated[PostService, Depends(get_post_service)]
 @router.get("/")
 def read_posts(
     service: PostServiceDep,
-    current_user: CurrentUser,
+    current_user: OptionalCurrentUser,
     category_id: uuid.UUID | None = None,
     status: PostStatus | None = None,
     author_id: uuid.UUID | None = None,
@@ -35,7 +41,7 @@ def read_posts(
     skip: SkipParam = 0,
     limit: LimitParam = 100,
 ) -> PostsPublic:
-    """Retrieve posts visible to the current user."""
+    """Retrieve posts visible to the current user (published only for anonymous callers)."""
     return service.list_posts(
         current_user=current_user,
         category_id=category_id,
@@ -50,7 +56,7 @@ def read_posts(
 @router.get("/{id}")
 def read_post(
     service: PostServiceDep,
-    current_user: CurrentUser,
+    current_user: OptionalCurrentUser,
     id: uuid.UUID,
 ) -> PostPublic:
     """Get a post by ID."""

@@ -633,8 +633,10 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 		}
 	}
 
-	// Expose application/json as a secondary content type on /api/v1/login/access-token
-	// while keeping application/x-www-form-urlencoded as the primary OAuth2 / FastAPI default.
+	// Keep application/x-www-form-urlencoded as the sole OpenAPI content type on
+	// /api/v1/login/access-token so @hey-api/openapi-ts generates urlSearchParamsBodySerializer
+	// (compatible with both FastAPI OAuth2PasswordRequestForm and backend-go's handler,
+	// which still accepts JSON at runtime).
 	// Also alias BodyLoginAccessToken -> Body_login_login_access_token to match FastAPI's exact SDK type name.
 	schemas := spec.Components.Schemas.Map()
 	if formSchema, ok := schemas["BodyLoginAccessToken"]; ok {
@@ -645,19 +647,7 @@ func BuildOpenAPISpec(title, version string, includePrivate bool) *huma.OpenAPI 
 		if mt, ok := loginPath.Post.RequestBody.Content["application/x-www-form-urlencoded"]; ok {
 			mt.Schema = &huma.Schema{Ref: "#/components/schemas/Body_login_login_access_token"}
 		}
-		loginJSONSchema := &huma.Schema{
-			Type: "object",
-			Properties: map[string]*huma.Schema{
-				"email":    {Type: "string", Format: "email"},
-				"username": {Type: "string"},
-				"password": {Type: "string"},
-			},
-			Required: []string{"password"},
-		}
-		schemas["LoginRequest"] = loginJSONSchema
-		loginPath.Post.RequestBody.Content["application/json"] = &huma.MediaType{
-			Schema: &huma.Schema{Ref: "#/components/schemas/LoginRequest"},
-		}
+		delete(loginPath.Post.RequestBody.Content, "application/json")
 	}
 
 	// Register PostStatus enum schema and reference it on post schemas/queries (matching FastAPI's PostStatus).

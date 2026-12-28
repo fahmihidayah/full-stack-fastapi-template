@@ -25,7 +25,8 @@ export async function getUserByIdLoader({ request, params }: LoaderFunctionArgs)
     return { success: true, data: user as AppUser }
   } catch (err) {
     if (err instanceof Response) throw err
-    if (getApiErrorStatus(err) === 404) {
+    const status = getApiErrorStatus(err)
+    if (status === 400 || status === 404 || status === 422) {
       return { success: false, data: undefined as AppUser | undefined }
     }
     throw err

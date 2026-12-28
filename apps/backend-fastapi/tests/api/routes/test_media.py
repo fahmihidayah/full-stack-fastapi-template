@@ -160,10 +160,14 @@ def test_media_list_update_permissions_and_delete(
     media = upload_resp.json()
     media_id = media["id"]
 
-    # Public GET endpoints work without authentication
-    public_get_resp = client.get(f"{settings.API_V1_STR}/media/{media_id}")
-    assert public_get_resp.status_code == 200
-    assert public_get_resp.json()["id"] == media_id
+    # Metadata GET endpoints require authentication (raw /file download remains public)
+    assert client.get(f"{settings.API_V1_STR}/media/{media_id}").status_code == 401
+    auth_get_resp = client.get(
+        f"{settings.API_V1_STR}/media/{media_id}",
+        headers=superuser_token_headers,
+    )
+    assert auth_get_resp.status_code == 200
+    assert auth_get_resp.json()["id"] == media_id
 
     # Normal user cannot mutate another user's media
     forbidden_resp = client.patch(
@@ -183,8 +187,15 @@ def test_media_list_update_permissions_and_delete(
     assert patch_resp.json()["filename"] == "renamed.png"
     assert patch_resp.json()["alt_text"] == "Updated alt"
 
-    # List filtered by image/ without authentication
-    list_resp = client.get(f"{settings.API_V1_STR}/media/?content_type_prefix=image/")
+    # List filtered by image/ requires authentication
+    assert (
+        client.get(f"{settings.API_V1_STR}/media/?content_type_prefix=image/").status_code
+        == 401
+    )
+    list_resp = client.get(
+        f"{settings.API_V1_STR}/media/?content_type_prefix=image/",
+        headers=superuser_token_headers,
+    )
     assert list_resp.status_code == 200
     assert list_resp.json()["count"] >= 1
 
@@ -196,7 +207,10 @@ def test_media_list_update_permissions_and_delete(
     assert del_resp.status_code == 200
     assert not local_media_storage.exists(key=media["storage_key"])
 
-    not_found_resp = client.get(f"{settings.API_V1_STR}/media/{uuid.uuid4()}")
+    not_found_resp = client.get(
+        f"{settings.API_V1_STR}/media/{uuid.uuid4()}",
+        headers=superuser_token_headers,
+    )
     assert not_found_resp.status_code == 404
 
 

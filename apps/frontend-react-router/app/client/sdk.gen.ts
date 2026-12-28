@@ -295,6 +295,7 @@ export class MediaService {
     public static readMediaList<ThrowOnError extends boolean = true>(options?: Options<mediaReadMediaListData, ThrowOnError>) {
         return (options?.client ?? client).get<mediaReadMediaListResponses, mediaReadMediaListErrors, ThrowOnError>({
             responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/media/',
             ...options
         });
@@ -341,6 +342,7 @@ export class MediaService {
     public static readMedia<ThrowOnError extends boolean = true>(options: Options<mediaReadMediaData, ThrowOnError>) {
         return (options.client ?? client).get<mediaReadMediaResponses, mediaReadMediaErrors, ThrowOnError>({
             responseType: 'json',
+            security: [{ scheme: 'bearer', type: 'http' }],
             url: '/api/v1/media/{id}',
             ...options
         });

@@ -33,10 +33,12 @@ class PostService:
         self.category_repo = category_repo
 
     @staticmethod
-    def _can_manage(post: Post, user: User) -> bool:
-        return user.is_superuser or post.author_id == user.id
+    def _can_manage(post: Post, user: User | None) -> bool:
+        return bool(user and (user.is_superuser or post.author_id == user.id))
 
-    def _get_visible_post(self, *, post_id: uuid.UUID, current_user: User) -> Post:
+    def _get_visible_post(
+        self, *, post_id: uuid.UUID, current_user: User | None
+    ) -> Post:
         post = self.repo.get_by_id(post_id)
         if not post:
             raise NotFoundError("Post not found")
@@ -122,7 +124,7 @@ class PostService:
     def list_posts(
         self,
         *,
-        current_user: User,
+        current_user: User | None,
         category_id: uuid.UUID | None = None,
         status: PostStatus | None = None,
         author_id: uuid.UUID | None = None,
@@ -130,10 +132,16 @@ class PostService:
         skip: int = 0,
         limit: int = 100,
     ) -> PostsPublic:
-        """List posts visible to the current user."""
-        visible_to = None if current_user.is_superuser else current_user.id
+        """List posts visible to the current user (published only if anonymous)."""
+        published_only = current_user is None
+        visible_to = (
+            None
+            if current_user is None or current_user.is_superuser
+            else current_user.id
+        )
         posts, count = self.repo.list_posts(
             visible_to=visible_to,
+            published_only=published_only,
             category_id=category_id,
             status=status,
             author_id=author_id,
@@ -146,7 +154,9 @@ class PostService:
             count=count,
         )
 
-    def get_post(self, *, post_id: uuid.UUID, current_user: User) -> PostPublic:
+    def get_post(
+        self, *, post_id: uuid.UUID, current_user: User | None
+    ) -> PostPublic:
         """Get a single post by ID if visible to the current user."""
         post = self._get_visible_post(post_id=post_id, current_user=current_user)
         return self._to_public(post)
