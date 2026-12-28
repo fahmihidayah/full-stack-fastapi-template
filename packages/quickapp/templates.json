@@ -1,0 +1,108 @@
+{
+  "defaultRepo": "fahmihidayah/full-stack-fastapi-template",
+  "backend": [
+    {
+      "id": "fastapi",
+      "name": "FastAPI (Python)",
+      "description": "FastAPI + SQLModel + PostgreSQL + Alembic",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/backend-fastapi",
+      "nextSteps": [
+        "uv sync",
+        "uv run fastapi dev app/main.py"
+      ]
+    },
+    {
+      "id": "go",
+      "name": "Go Backend",
+      "description": "Go REST API starter",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/backend-go",
+      "nextSteps": [
+        "go mod tidy",
+        "go run ./cmd/go8/main.go"
+      ]
+    }
+  ],
+  "frontend": [
+    {
+      "id": "tanstack",
+      "name": "React + TanStack Router",
+      "description": "Vite + React + TanStack Router + Tailwind CSS",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/frontend-tanstack",
+      "nextSteps": [
+        "bun install",
+        "bun run dev"
+      ]
+    },
+    {
+      "id": "react-router",
+      "name": "React Router v7",
+      "description": "React Router v7 SPA/SSR frontend",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/frontend-react-router",
+      "nextSteps": [
+        "bun install",
+        "bun run dev"
+      ]
+    },
+    {
+      "id": "sveltekit",
+      "name": "SvelteKit",
+      "description": "SvelteKit frontend starter",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/frontend-sveltekit",
+      "nextSteps": [
+        "bun install",
+        "bun run dev"
+      ]
+    }
+  ],
+  "fullstack": [
+    {
+      "id": "tanstack",
+      "name": "TanStack Start",
+      "description": "Fullstack React with TanStack Start",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/fullstack-tanstack",
+      "nextSteps": [
+        "bun install",
+        "bun run dev"
+      ]
+    },
+    {
+      "id": "sveltekit",
+      "name": "SvelteKit Fullstack",
+      "description": "Fullstack SvelteKit with server routes & DB",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/fullstack-sveltekit",
+      "nextSteps": [
+        "bun install",
+        "bun run dev"
+      ]
+    },
+    {
+      "id": "react-router",
+      "name": "React Router Fullstack",
+      "description": "Fullstack React Router starter app",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/react-router",
+      "nextSteps": [
+        "bun install",
+        "bun run dev"
+      ]
+    },
+    {
+      "id": "django",
+      "name": "Django Web",
+      "description": "Fullstack Django web application",
+      "repo": "fahmihidayah/full-stack-fastapi-template",
+      "subpath": "apps/django-web",
+      "nextSteps": [
+        "uv sync",
+        "uv run python manage.py runserver"
+      ]
+    }
+  ]
+}
